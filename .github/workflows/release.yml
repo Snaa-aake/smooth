@@ -2,21 +2,27 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # The button "Run workflow": publishes the version in Cargo.toml and makes its tag.
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     defaults:
       run:
         shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+      - name: Which version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then t="$GITHUB_REF_NAME"; else t="v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"; fi
+          echo "TAG=$t" >> "$GITHUB_ENV"
       - name: The tag, the program and the changelog agree
         run: |
           v="${TAG#v}"
@@ -29,4 +35,4 @@ jobs:
       - name: It says what it should
         run: test "$(target/release/smooth.exe --version | tr -d '\r')" = "Smooth ${TAG#v}"
       # Running copies look for a file of this name, and compare it with the sum GitHub keeps.
-      - run: gh release create "$TAG" target/release/smooth.exe --verify-tag --title "Smooth ${TAG#v}" --notes-file notes.md
+      - run: gh release create "$TAG" target/release/smooth.exe --target "$GITHUB_SHA" --title "Smooth ${TAG#v}" --notes-file notes.md
