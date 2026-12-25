@@ -3,6 +3,16 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.5.2
+
+### Nouveau
+
+- Un îlot pour la carte graphique (NVIDIA) : utilisation et température. Un clic montre aussi la mémoire, la consommation et les ventilateurs.
+- Un îlot « Caméras » : un clic ouvre Cameras.exe, l'amène devant ou la range. Il trouve l'appli tout seul dès qu'elle a été ouverte une fois.
+- Les films s'affichent dans la pilule et le panneau d'accueil avec leur affiche entière, et plus « Artiste inconnu ».
+
+Les deux îlots s'activent dans Réglages → Barre → Îlots.
+
 ## 0.5.1
 
 ### Nouveau
