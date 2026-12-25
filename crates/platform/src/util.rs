@@ -162,7 +162,6 @@ pub fn system_look() -> SystemLook {
             animations: anim.as_bool(),
             h24,
             language: match windows::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff {
-                0x15 => Language::Polish,
                 0x0c => Language::French,
                 _ => Language::of(&text(&lang)).unwrap_or_default(),
             },

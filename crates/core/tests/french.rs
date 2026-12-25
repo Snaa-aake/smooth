@@ -6,7 +6,7 @@ use smooth_core::i18n::{capital, decimal, long_date, month, plural, set, tr, wee
 fn speaks_french() {
     set(Language::French);
     assert_eq!((tr("Settings"), tr("not translated")), ("Réglages", "not translated"));
-    let f = |n| plural(n, "window", "windows", ["", "", ""], ["fenêtre", "fenêtres"]);
+    let f = |n| plural(n, "window", "windows", ["fenêtre", "fenêtres"]);
     assert_eq!([f(0), f(1), f(2)], ["0 fenêtre", "1 fenêtre", "2 fenêtres"].map(String::from));
     assert_eq!(long_date(Date::new(2026, 12, 24)), "jeudi 24 décembre");
     assert_eq!(capital(&long_date(Date::new(2027, 1, 1))), "Vendredi 1er janvier");
