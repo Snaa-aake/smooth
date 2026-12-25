@@ -134,7 +134,7 @@ fn media(ui: &mut Ui, r: Rect) {
     let tint = music_color(st);
     ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.07))], true);
     let mut a = r.inset(12.0, 12.0);
-    let cover = a.cut_left(92.0);
+    let cover = a.cut_left(if st.poster() { 64.0 } else { 92.0 });
     match &st.cover {
         Some(k) => ui.p.image(&k.1, cover, 13.0, 1.0),
         None => {

@@ -137,6 +137,25 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.update = new_version(true);
             What::Settings(Page::About)
         }
+        "film" | "bar-film" => {
+            // A film in place of the song: a poster, and no artist.
+            let px: Vec<u8> = (0..60 * 90).flat_map(|i| [(i / 60) as u8 * 2, 60, 200 - (i % 60) as u8, 255]).collect();
+            let p = Arc::new(Pixels { w: 60, h: 90, bgra: px });
+            st.cover = Some((p.clone(), Bitmap::new(60, 90, p.bgra.clone()), None));
+            if let Some(t) = &mut st.track {
+                (t.title, t.artist, t.cover) = ("Le Dernier phare".into(), tr("Video").into(), Some(p));
+            }
+            st.code = None;
+            if name == "film" {
+                What::Home
+            } else {
+                What::Island(Island::Pill)
+            }
+        }
+        "bar-more" => {
+            st.cfg.bar.order = vec![Island::Gpu, Island::Cameras, Island::Status, Island::Pill, Island::Apps];
+            return Some(vec![]);
+        }
         "newer" => {
             st.update = new_version(true);
             What::Home
@@ -603,8 +622,17 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.plans = vec![os::power::Plan { id: 1, name: "Balanced".into(), active: true }, os::power::Plan { id: 2, name: "High performance".into(), active: false }];
     const GB: u64 = 1 << 30;
     let disk = |letter, label: &str, free, total, busy| os::stats::Disk { letter, label: label.into(), free: free * GB, total: total * GB, busy };
-    st.stats = os::stats::Stats { cpu: 0.41, mem_used: 27 * GB, mem_total: 32 * GB, disks: vec![disk('C', "", 296, 953, 0.23), disk('D', "Games", 120, 1862, 0.04)], down: 1.4e6, up: 9.2e4 };
+    st.stats = os::stats::Stats {
+        cpu: 0.41,
+        mem_used: 27 * GB,
+        mem_total: 32 * GB,
+        disks: vec![disk('C', "", 296, 953, 0.23), disk('D', "Games", 120, 1862, 0.04)],
+        down: 1.4e6,
+        up: 9.2e4,
+        gpu: Some(os::gpu::Gpu { name: "RTX 5080".into(), load: 0.37, mem_used: 6 * GB, mem_total: 16 * GB, heat: Some(54), watts: Some(142.0), fan: Some(0.31) }),
+    };
     st.cpu = (0..60).map(|i| 0.25 + 0.2 * (i as f32 * 0.35).sin().abs() + if i % 13 == 0 { 0.25 } else { 0.0 }).collect();
+    st.gpu = st.cpu.iter().map(|v| (v * 0.9).min(1.0)).collect();
     st.traffic = (0..60).map(|i| (6e5 + 5e5 * (i as f32 * 0.3).sin(), 1e5 + 8e4 * (i as f32 * 0.5).cos())).collect();
     st.top = [("explorer", 0.12, 900), ("notepad", 0.06, 420), ("regedit", 0.02, 300), ("write", 0.01, 210), ("hh", 0.01, 120), ("splwow64", 0.0, 80)]
         .iter()

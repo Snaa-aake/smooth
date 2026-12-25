@@ -110,6 +110,8 @@ pub enum Field {
     /// A file or address with limits.
     Limits,
     Name,
+    /// Where the app with the cameras is.
+    Cameras,
     Font,
     Filter,
     /// The search in what was copied.
@@ -372,6 +374,7 @@ pub struct State {
 
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
+    pub gpu: VecDeque<f32>,
     pub traffic: VecDeque<(f32, f32)>,
     pub top: Vec<os::stats::Process>,
 
@@ -461,6 +464,7 @@ impl State {
             in_use: Default::default(),
             stats: Default::default(),
             cpu: Default::default(),
+            gpu: Default::default(),
             traffic: Default::default(),
             top: vec![],
             notes: vec![],
@@ -543,6 +547,10 @@ impl State {
         let under = |a: &str| id.strip_prefix(a).is_some_and(|r| r.starts_with('.'));
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
+    }
+    /// Is the picture of what is playing higher than wide, as for a film?
+    pub fn poster(&self) -> bool {
+        self.cover.as_ref().is_some_and(|k| k.0.h * 4 > k.0.w * 5)
     }
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {

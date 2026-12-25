@@ -296,7 +296,15 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
                 if cmd == Cmd::Song {
                     if let Ok(p) = s.TryGetMediaPropertiesAsync().and_then(|a| a.join()) {
                         let title = p.Title().map(|t| t.to_string()).unwrap_or_default();
-                        let artist = p.Artist().map(|t| t.to_string()).unwrap_or_default();
+                        let mut artist = p.Artist().map(|t| t.to_string()).unwrap_or_default();
+                        if artist.is_empty() {
+                            // A film has nobody who sings it, but maybe a chapter.
+                            artist = p.Subtitle().map(|t| t.to_string()).unwrap_or_default();
+                        }
+                        let video = p.PlaybackType().and_then(|t| t.Value()).is_ok_and(|t| t == windows::Media::MediaPlaybackType::Video);
+                        if artist.is_empty() && video {
+                            artist = smooth_core::i18n::tr("Video").into();
+                        }
                         let new = p.Thumbnail().ok().and_then(|t| cover(&t));
                         // Keep the same picture object when nothing changed, so nothing is redrawn.
                         let keep = song.0 == title && song.1 == artist && song.2.as_deref() == new.as_ref();

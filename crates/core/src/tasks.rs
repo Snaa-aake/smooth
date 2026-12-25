@@ -147,6 +147,13 @@ pub fn own_shortcut<'a>(aumid: &str, shortcuts: &'a [Shortcut], apps: &[(&str, &
     (s.program.is_empty() && !s.file.is_empty() && !apps.iter().any(|a| a.0.eq_ignore_ascii_case(aumid))).then_some(&s.file)
 }
 
+/// `C:\Apps\Cameras.exe`, also `Cameras-1.2.exe`. The camera of Windows has only one of them in its name.
+pub fn is_cameras(exe: &str) -> bool {
+    let name: String = exe.rsplit(['\\', '/']).next().unwrap_or("").chars().map(crate::search::fold).collect();
+    let rest = name.strip_prefix("cameras").and_then(|r| r.strip_suffix(".exe"));
+    rest.is_some_and(|r| !r.starts_with(char::is_alphabetic))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +247,15 @@ mod tests {
         assert_eq!(media_owner("", [("task", "", "")].into_iter()), None);
     }
 
+    #[test]
+    fn which_app_has_the_cameras() {
+        for yes in [r"C:\Apps\Cameras.exe", r"D:\cameras-1.2.exe", r"C:\x\Caméras (1).exe"] {
+            assert!(is_cameras(yes), "{yes}");
+        }
+        for no in ["", r"C:\WindowsApps\WindowsCamera.exe", r"C:\Camera.exe", r"C:\Cameras\tool.exe", r"C:\camerasetup.exe", "Cameras"] {
+            assert!(!is_cameras(no), "{no}");
+        }
+    }
     #[test]
     fn whose_window() {
         let apps = [

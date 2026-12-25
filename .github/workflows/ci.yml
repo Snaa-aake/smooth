@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, gpu-et-applis]
   pull_request:
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
         run: |
           mkdir pictures
           for v in bar home month notes start search quick mixer power wifi weather clips clips-empty update stuck welcome0 welcome1 welcome2 menu menu-start menu-uninstall \
-            settings-{general,look,bar,home,search,alerts,keys,ai,feeds,privacy,about} widget-{memory,cpu,disk,network,ai,github,screentime}; do
+            settings-{general,look,bar,home,search,alerts,keys,ai,feeds,privacy,about} film bar-film bar-more widget-{memory,cpu,gpu,disk,network,ai,github,screentime}; do
             target/release/smooth.exe --render $v pictures/$v.png fr || echo "no picture of $v"
           done
       - uses: actions/upload-artifact@v4

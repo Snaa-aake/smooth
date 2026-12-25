@@ -1,4 +1,5 @@
 //! Processor, memory, disks, network traffic. Read only while something shows them.
+use crate::gpu::{Card, Gpu};
 use std::time::Instant;
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -30,6 +31,8 @@ pub struct Stats {
     /// Bytes per second.
     pub down: f64,
     pub up: f64,
+    /// Only when asked for.
+    pub gpu: Option<Gpu>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Process {
@@ -46,6 +49,8 @@ pub struct Sampler {
     drives: std::collections::HashMap<u32, (i64, i64)>,
     per_process: std::collections::HashMap<u32, u64>,
     process_total: u64,
+    /// Looked for once.
+    card: Option<Option<Card>>,
 }
 
 fn ft(t: FILETIME) -> u64 {
@@ -80,7 +85,12 @@ impl Sampler {
         self.net = Some((rx, tx, now));
         let mut disks = disks();
         self.activity(&mut disks);
-        Stats { cpu: if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 }, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks, down, up }
+        Stats { cpu: if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 }, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks, down, up, gpu: None }
+    }
+
+    /// Waking up the driver costs something, so this is only for those who show it.
+    pub fn gpu(&mut self) -> Option<Gpu> {
+        self.card.get_or_insert_with(Card::open).as_ref()?.read()
     }
 
     /// Partitions of one drive share its activity, as in Task Manager.

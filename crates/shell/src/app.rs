@@ -126,7 +126,7 @@ pub struct Services {
     pub net: Sender<net::Cmd>,
     pub notes: Sender<notify::Cmd>,
     pub light: Sender<power::Cmd>,
-    pub stats: Sender<Option<bool>>,
+    pub stats: Sender<jobs::Measure>,
     pub clips: Sender<()>,
     pub loader: Loader,
 }
@@ -461,7 +461,7 @@ impl App {
             Some(What::Widget(i)) => Some(*i),
             _ => None,
         };
-        let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
+        let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Gpu | Island::Disk | Island::Network);
         let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
@@ -530,7 +530,8 @@ impl App {
                     Some(What::Widget(Island::Cpu)) => Some(false),
                     _ => None,
                 };
-                let _ = self.to.stats.send(top);
+                let gpu = self.st.cfg.bar.order.contains(&Island::Gpu) || self.shown.panel.as_ref().is_some_and(|p| p.what == What::Widget(Island::Gpu));
+                let _ = self.to.stats.send(jobs::Measure { top, gpu });
             }
             Tick::Pill => {
                 let now = Instant::now();
@@ -904,6 +905,12 @@ impl App {
             Msg::Stats(s, top) => {
                 st.cpu.push_back(s.cpu);
                 st.traffic.push_back((s.down as f32, s.up as f32));
+                if let Some(g) = &s.gpu {
+                    st.gpu.push_back(g.load);
+                    while st.gpu.len() > 60 {
+                        st.gpu.pop_front();
+                    }
+                }
                 while st.cpu.len() > 60 {
                     st.cpu.pop_front();
                 }
@@ -1294,7 +1301,15 @@ impl App {
             self.dirty |= topic::APPS;
         }
         st.attention.retain(|h| owner.contains_key(h));
+        // Where the cameras are is learned from their window, and again when the program was moved.
+        let known = &st.cfg.bar.cameras;
+        let lost = known.is_empty() || known.contains(":\\") && !std::path::Path::new(known).exists();
+        let cameras =
+            Some(lost && st.cfg.bar.order.contains(&Island::Cameras)).filter(|x| *x).and_then(|_| list.iter().find(|w| smooth_core::tasks::is_cameras(&w.exe)).map(|w| owner[&w.hwnd].clone()));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
+        if let Some(id) = cameras {
+            self.set(|c| c.bar.cameras = id);
+        }
         self.activated();
         if let Some(p) = &self.passing {
             if let Some(h) = self.st.wins.iter().find(|w| !w.minimized && !p.known.contains(&w.hwnd)).map(|w| w.hwnd) {
@@ -1566,13 +1581,13 @@ impl App {
                 self.st.screen_day = 0;
                 self.screen_time();
             }
-            What::Widget(Island::Memory | Island::Cpu | Island::Disk | Island::Network) => {
+            What::Widget(Island::Memory | Island::Cpu | Island::Gpu | Island::Disk | Island::Network) => {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
             What::Settings(_) => {
                 let c = &self.st.cfg;
-                for (f, t) in [(Field::Name, &c.general.name), (Field::Font, &c.look.font), (Field::Github, &c.feeds.github)] {
+                for (f, t) in [(Field::Name, &c.general.name), (Field::Font, &c.look.font), (Field::Cameras, &c.bar.cameras), (Field::Github, &c.feeds.github)] {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.st.autostart = crate::install::autostart();

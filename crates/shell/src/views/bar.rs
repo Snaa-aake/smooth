@@ -87,6 +87,10 @@ fn detail(st: &State, i: Island) -> String {
     match i {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
         Island::Cpu => percent(s.cpu),
+        Island::Gpu => s.gpu.as_ref().map_or(tr("Not available").into(), |g| match g.heat {
+            Some(h) => format!("{}, {h} °C", percent(g.load)),
+            None => percent(g.load),
+        }),
         Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
             DiskShows::Free => format!("{}: {} {}", d.letter, bytes(d.free), tr("free")),
             DiskShows::Activity => format!("{}: {} {}", d.letter, percent(d.busy), tr("active")),
@@ -129,6 +133,11 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
+        Island::Gpu => w("Graphics card"),
+        Island::Cameras => {
+            let id = &st.cfg.bar.cameras;
+            Some((tr("Cameras").into(), if id.is_empty() { Act::Open(What::Settings(Page::Bar)) } else { Act::App(id.clone()) }))
+        }
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
@@ -339,6 +348,23 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
                 ui.p.chart(rect(r.x, 11.0, r.w, r.h - 22.0), &h[h.len() - 30..], 1.6, load_color(&c, v), true);
             });
+        }
+        Island::Gpu => {
+            let g = st.stats.gpu.as_ref();
+            let v = g.map_or(0.0, |g| g.load);
+            gauge(f, v, g::SCREEN);
+            f.gap(8.0);
+            f.sized(&g.map_or("–".into(), |g| percent(g.load)), "88%", 13.0, 600, c.text);
+            if let Some(h) = g.and_then(|g| g.heat) {
+                f.gap(6.0);
+                f.sized(&format!("{h}°"), "88°", 12.5, 400, if h >= 85 { c.bad } else { c.dim });
+            }
+        }
+        Island::Cameras => {
+            let open = st.wins.iter().any(|w| st.owner.get(&w.hwnd).is_some_and(|o| *o == st.cfg.bar.cameras));
+            f.icon(g::CAMERA, 15.0, if open { c.accent } else { c.dim });
+            f.gap(8.0);
+            f.text(tr("Cameras"), 13.0, 600, c.text);
         }
         Island::Disk => {
             let d = st.stats.disks.first().cloned().unwrap_or_default();
@@ -585,10 +611,12 @@ fn pill(f: &mut Flow, st: &State) {
         Pill::Media => {
             let Some(t) = &st.track else { return };
             f.gap(8.0);
-            f.add(30.0, |ui, r| {
-                let r = r.center(30.0, 30.0);
+            // The poster of a film stays a poster.
+            let poster = st.poster();
+            f.add(if poster { 23.0 } else { 30.0 }, |ui, r| {
+                let r = if poster { r.center(23.0, 34.0) } else { r.center(30.0, 30.0) };
                 match &st.cover {
-                    Some(k) => ui.p.image(&k.1, r, 9.0, 1.0),
+                    Some(k) => ui.p.image(&k.1, r, if poster { 5.0 } else { 9.0 }, 1.0),
                     None => ui.picture(&IconRef::App(t.app.clone()), r),
                 }
             });

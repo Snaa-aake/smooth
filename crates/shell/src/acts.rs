@@ -583,7 +583,7 @@ impl App {
                     self.say(tr("There is no such file"), &from);
                 }
             }
-            Field::Name | Field::Font | Field::Github => self.set_field(None),
+            Field::Name | Field::Font | Field::Github | Field::Cameras => self.set_field(None),
         }
     }
     /// Fields that hold a setting take effect when they are left.
@@ -593,6 +593,8 @@ impl App {
         match f {
             Field::Name => self.set(|c| c.general.name = t),
             Field::Font => self.set(|c| c.look.font = t),
+            // Windows puts a copied path into quotation marks.
+            Field::Cameras => self.set(|c| c.bar.cameras = t.trim_matches('"').into()),
             Field::Github => {
                 // A pasted address of the profile is fine too.
                 let name = t.trim_end_matches('/').rsplit(['/', '@']).next().unwrap_or("").to_string();
