@@ -3,6 +3,23 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.5.1
+
+### Nouveau
+
+- Smooth parle français : textes, dates, pluriels et unités. Il suit la langue de Windows, ou se choisit dans Réglages → Général → Langue.
+- Les tâches et les minuteurs se tapent aussi en français : « Dentiste demain à 15h30 », « Repas dimanche à midi », « minuteur 1h30 ».
+- « wiki » cherche sur le Wikipédia français quand Smooth est en français, et les adresses en .fr s'ouvrent directement.
+
+### Changé
+
+- Les nouvelles versions viennent de Snaa-aake/smooth.
+- Le polonais n'est plus proposé.
+
+### Corrigé
+
+- Un nombre énorme tapé dans une tâche ne provoque plus d'erreur de calcul.
+
 ## 0.5.0
 
 ### New
