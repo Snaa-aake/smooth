@@ -61,7 +61,7 @@ mode, colour picker, night light, and the icons other programs keep in the notif
 
 ![Light theme: weather, home panel and Start](docs/images/light.jpg)
 
-Colours follow the wallpaper. There is a dark and a light theme, English and Polish, keyboard control everywhere, names
+Colours follow the wallpaper. There is a dark and a light theme, English, Polish and French, keyboard control everywhere, names
 and values for screen readers, and no movement when Windows is told to show no animations.
 
 | Keys | |
@@ -100,7 +100,7 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 ## Getting it
 
-Download `smooth.exe` from the [latest release](https://github.com/fursonek/smooth/releases/latest). It is one file:
+Download `smooth.exe` from the [latest release](https://github.com/Snaa-aake/smooth/releases/latest). It is one file:
 
 ```
 smooth.exe --try        beside the Windows taskbar, no keys taken
@@ -144,7 +144,7 @@ else talks to the network only once you switch it on:
 
 | | |
 |---|---|
-| New versions | nothing about you or your computer, to [GitHub](https://github.com/fursonek/smooth/releases) |
+| New versions | nothing about you or your computer, to [GitHub](https://github.com/Snaa-aake/smooth/releases) |
 | Weather | what you type to find your town, then its coordinates, to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |

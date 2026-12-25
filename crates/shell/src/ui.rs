@@ -403,7 +403,7 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
     }
 }
 
-/// `1,5 GB` style, short.
+/// `1,5 GB` style, `1,5 Go` in French, short.
 pub fn bytes(n: u64) -> String {
     let n = n as f64;
     let (v, u) = match n {
@@ -413,5 +413,6 @@ pub fn bytes(n: u64) -> String {
         _ => (n / 1024.0, "KB"),
     };
     let s = if v >= 100.0 || u == "KB" { format!("{v:.0}") } else { format!("{v:.1}") };
-    format!("{} {u}", if smooth_core::i18n::polish() { s.replace('.', ",") } else { s })
+    let u = if smooth_core::i18n::language() == smooth_core::i18n::Language::French { u.replace('B', "o") } else { u.into() };
+    format!("{} {u}", smooth_core::i18n::decimal(s))
 }

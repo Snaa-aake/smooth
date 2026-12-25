@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, francais]
   pull_request:
 
 permissions:
@@ -42,3 +42,16 @@ jobs:
         with:
           name: smooth-x64
           path: target/release/smooth.exe
+      # French texts are long; the pictures show which ones do not fit.
+      - name: Pictures in French
+        shell: bash
+        run: |
+          mkdir pictures
+          for v in bar home month notes start search quick mixer power wifi weather clips clips-empty update stuck welcome0 welcome1 welcome2 menu menu-start menu-uninstall \
+            settings-{general,look,bar,home,search,alerts,keys,ai,feeds,privacy,about} widget-{memory,cpu,disk,network,ai,github,screentime}; do
+            target/release/smooth.exe --render $v pictures/$v.png fr || echo "no picture of $v"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-fr
+          path: pictures
