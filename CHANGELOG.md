@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.5.3
+
+### Nouveau
+
+- Dossiers épinglés sur la barre : un clic en montre le contenu dans Smooth, sans ouvrir l'Explorateur. On y entre dans les sous-dossiers, on remonte, on ouvre un fichier d'un clic, et on trie par nom ou par date.
+- Pour en épingler un : Réglages → Barre → Dossiers épinglés, le bouton en forme d'épingle dans un dossier ouvert, ou un clic droit sur un dossier trouvé par la recherche.
+
 ## 0.5.2
 
 ### Nouveau

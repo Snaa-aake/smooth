@@ -66,6 +66,8 @@ pub enum Msg {
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
+    Folder(String, Option<Vec<smooth_core::folders::Entry>>),
+    ChosenFolder(String),
     /// Colour under the pointer while picking; `true` when it was clicked.
     Picked(Option<(Color, i32, i32, bool)>),
 }
@@ -278,6 +280,21 @@ pub fn describe(link: &Link, exe: String) {
 pub fn recent(link: &Link) {
     let link = link.clone();
     thread("recent", move || link.send(Msg::Recent(os::apps::recent(6))));
+}
+pub fn folder(link: &Link, path: String) {
+    let link = link.clone();
+    thread("folder", move || {
+        let all = os::files::list(&path);
+        link.send(Msg::Folder(path, all));
+    });
+}
+pub fn choose_folder(link: &Link) {
+    let link = link.clone();
+    thread("choose folder", move || {
+        if let Some(p) = crate::pick::folder() {
+            link.send(Msg::ChosenFolder(p));
+        }
+    });
 }
 pub fn wallpapers(link: &Link) {
     let link = link.clone();

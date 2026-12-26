@@ -1066,6 +1066,19 @@ impl App {
                 st.wallpapers = v;
                 self.dirty |= topic::WALL;
             }
+            Msg::Folder(path, all) => {
+                // Another one may have been opened while a slow disk was thinking.
+                if matches!(&self.shown.panel, Some(p) if p.what == What::Folder(path.clone())) {
+                    let recent = st.cfg.bar.folders_recent;
+                    let all = all.map(|mut v| {
+                        smooth_core::folders::sort(&mut v, recent);
+                        v
+                    });
+                    st.folder = Some((path, all));
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Msg::ChosenFolder(path) => self.set(move |c| c.bar.pin_folder(&path, true)),
             Msg::ChosenIcon(id, path) => self.set(move |c| {
                 c.bar.icons.insert(id.clone(), path.clone());
             }),
@@ -1489,6 +1502,7 @@ impl App {
         });
         let island = match &what {
             What::Widget(i) => *i,
+            What::Folder(_) => Island::Folders,
             What::Weather | What::Quick(_) => Island::Status,
             What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
             What::Windows(_) => Island::Apps,
@@ -1540,7 +1554,7 @@ impl App {
         self.dirty |= topic::VIEW;
     }
     /// Have ready what a panel is going to show.
-    fn prepare(&mut self, w: &What) {
+    pub fn prepare(&mut self, w: &What) {
         self.st.mixer = false;
         let watch = matches!(w, What::Quick(Quick::Sound));
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
@@ -1575,6 +1589,12 @@ impl App {
                 }
             }
             What::Update if self.st.update.release.is_none() => self.look_for_update(),
+            What::Folder(p) if p == smooth_core::folders::PINNED => {
+                use smooth_core::folders::{name, Entry};
+                let all = self.st.cfg.bar.folders.iter().map(|p| Entry { name: name(p).into(), path: p.clone(), folder: true, size: 0, changed: 0 }).collect();
+                self.st.folder = Some((p.clone(), Some(all)));
+            }
+            What::Folder(p) => jobs::folder(&self.link, p.clone()),
             What::Widget(Island::Wallpaper) => jobs::wallpapers(&self.link),
             What::Widget(Island::Ai) => self.after(Tick::Limits, 0),
             What::Widget(Island::ScreenTime) => {

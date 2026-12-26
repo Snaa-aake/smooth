@@ -36,6 +36,8 @@ pub enum What {
     Switcher,
     Quick(Quick),
     Widget(Island),
+    /// What is in a folder; `folders::PINNED` for those on the bar.
+    Folder(String),
     Weather,
     /// The windows of one app.
     Windows(String),
@@ -64,6 +66,7 @@ pub enum Menu {
     /// Asks first: many uninstallers do not.
     Uninstall(String),
     File(String),
+    Folder(String),
     Bar,
     Power,
     Stash(u64),
@@ -155,6 +158,10 @@ pub enum Act {
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
+    PinFolder(String, bool),
+    ChooseFolder,
+    /// Newest first?
+    SortFolder(bool),
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -401,6 +408,8 @@ pub struct State {
     pub update: Update,
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
+    /// The folder that was read last. `None` in it: it cannot be opened.
+    pub folder: Option<(String, Option<Vec<smooth_core::folders::Entry>>)>,
     pub recent: Vec<(String, String)>,
     pub timer: Option<Timer>,
 
@@ -487,6 +496,7 @@ impl State {
             update: Update::default(),
             wallpaper: None,
             wallpapers: vec![],
+            folder: None,
             recent: vec![],
             timer: None,
             tab: Tab::Stash,

@@ -42,14 +42,16 @@ impl App {
             // It must not take the keyboard from whatever the screenshot is for.
             Act::Open(What::Shot) => self.open_soft(What::Shot, at.monitor, at.from),
             Act::Open(w) => {
-                let from = matches!(w, What::Windows(_)).then_some(at.from);
+                // Going into a folder stays where the first one was opened.
+                let folder = self.shown.panel.as_ref().filter(|p| matches!((&p.what, &w), (What::Folder(_), What::Folder(_))) && p.monitor == at.monitor).map(|p| p.from);
+                let from = matches!(w, What::Windows(_)).then_some(at.from).or(folder);
                 self.open(w, Some(at.monitor), from)
             }
             Act::Toggle(w) => {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
-                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
+                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Folder(_) | What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
                 }
             }
@@ -79,6 +81,25 @@ impl App {
                     v.push(id);
                 }
                 self.set(|c| c.bar.start_pins = Some(v));
+            }
+            Act::PinFolder(p, on) => {
+                self.set(|c| c.bar.pin_folder(&p, on));
+                // The list of them is on show while one is taken out of it.
+                let list = What::Folder(smooth_core::folders::PINNED.into());
+                if self.panel() == Some(&list) {
+                    self.prepare(&list);
+                }
+            }
+            Act::ChooseFolder => {
+                self.close(false);
+                jobs::choose_folder(&self.link);
+            }
+            Act::SortFolder(recent) => {
+                self.set(|c| c.bar.folders_recent = recent);
+                if let Some((_, Some(v))) = &mut self.st.folder {
+                    smooth_core::folders::sort(v, recent);
+                }
+                self.dirty |= topic::VIEW;
             }
             Act::Uninstall(id) => {
                 self.expect();

@@ -144,7 +144,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
-        Island::Status | Island::Apps | Island::Tray => None,
+        Island::Status | Island::Apps | Island::Tray | Island::Folders => None,
     }
 }
 
@@ -264,6 +264,44 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
 }
 
+/// Every pinned folder is a button. Those without a place are behind the last one.
+fn folders(f: &mut Flow, st: &State, ctx: Ctx) {
+    use smooth_core::folders::{name, PINNED};
+    let c = f.c;
+    let all = &st.cfg.bar.folders;
+    let names = st.cfg.bar.folder_names;
+    let slots = ((ctx.w * 0.2 / if names { 100.0 } else { 34.0 }) as usize).max(2);
+    let visible = if all.len() > slots { slots - 1 } else { all.len() };
+    f.gap(5.0);
+    for p in &all[..visible] {
+        let n = name(p);
+        let text = if names { (f.sh.measure(n, 12.5, 600, None).0.ceil() + 1.0).min(96.0) } else { 0.0 };
+        f.add(if names { text + 41.0 } else { 34.0 }, |ui, r| {
+            let q = r.center(r.w, 32.0);
+            let s = ui.spot(q, n, 12.0, Act::Toggle(What::Folder(p.clone())));
+            s.alt = Act::Open(What::Menu(Menu::Folder(p.clone())));
+            let mut r = q.inset(7.0, 0.0);
+            ui.picture(&IconRef::File(p.clone()), r.cut_left(20.0).center(20.0, 20.0));
+            if names {
+                r.cut_left(6.0);
+                ui.text(n, r, 12.5, 600, c.text);
+            }
+        });
+    }
+    if visible < all.len() || all.is_empty() {
+        f.add(36.0, |ui, r| {
+            let q = r.center(36.0, 32.0);
+            if all.is_empty() {
+                ui.p.icon(g::FOLDER, q, 15.0, c.dim);
+            } else {
+                ui.center(&format!("+{}", all.len() - visible), q, 12.0, 600, c.dim);
+            }
+            ui.spot(q, tr("Pinned folders"), 11.0, Act::Toggle(What::Folder(PINNED.into())));
+        });
+    }
+    f.gap(5.0);
+}
+
 fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
@@ -271,6 +309,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Pill => return pill(f, st),
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
+        Island::Folders => return folders(f, st, ctx),
         Island::Status => {
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, act: Act, draw: &mut dyn FnMut(&mut Flow)| {

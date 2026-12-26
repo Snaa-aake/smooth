@@ -165,6 +165,7 @@ fn results(ui: &mut Ui, mut a: Rect) {
         s.role = Role::Radio(i == st.selected);
         s.alt = match (&h.act, &h.icon) {
             (Act::Launch(id), _) => Act::Open(What::Menu(Menu::StartApp(id.clone()))),
+            (_, IconRef::File(p)) if h.kind == tr("Folder") => Act::Open(What::Menu(Menu::Folder(p.clone()))),
             (_, IconRef::File(p)) => Act::Open(What::Menu(Menu::File(p.clone()))),
             _ => Act::None,
         };

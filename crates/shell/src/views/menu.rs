@@ -81,6 +81,16 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false };
             vec![Some(first), None, bad(g::DELETE, tr("Uninstall"), Act::Uninstall(id.clone())), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
+        Menu::Folder(path) => {
+            let pin = if st.cfg.bar.has_folder(path) { (g::UNPIN, tr("Unpin from the bar"), false) } else { (g::PIN, tr("Pin to the bar"), true) };
+            vec![
+                i(g::FOLDER, tr("Open here"), Act::Open(What::Folder(path.clone()))),
+                i(g::WINDOW, tr("Open in Explorer"), Act::Url(path.clone())),
+                i(g::COPY, tr("Copy the path"), Act::Copy(path.clone())),
+                None,
+                i(pin.0, pin.1, Act::PinFolder(path.clone(), pin.2)),
+            ]
+        }
         Menu::File(path) => {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
         }

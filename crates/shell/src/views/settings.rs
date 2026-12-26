@@ -177,6 +177,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Cpu => tr("Processor"),
         Island::Gpu => tr("Graphics card"),
         Island::Cameras => tr("Cameras"),
+        Island::Folders => tr("Folders"),
         Island::Disk => tr("Disks"),
         Island::Network => tr("Network"),
         Island::Ai => tr("AI limits"),
@@ -259,6 +260,14 @@ fn rows(l: &mut List, p: Page) {
             }
             if cfg.bar.order.contains(&Island::Cameras) {
                 l.field(tr("Cameras app"), tr("Finds Cameras.exe by itself once it has been opened"), Field::Cameras, tr("Path of Cameras.exe"));
+            }
+            l.section(tr("Pinned folders"));
+            l.button(tr("Pin a folder"), tr("A click shows what is inside, right here"), tr("Choose"), Act::ChooseFolder);
+            for (name, path, remove) in super::folder::pinned(st) {
+                l.button(&name, &path, tr("Remove"), remove);
+            }
+            if !cfg.bar.folders.is_empty() {
+                l.toggle(tr("Names of folders"), "", cfg.bar.folder_names, |c| c.bar.folder_names ^= true);
             }
             l.section(tr("Apps"));
             l.toggle(tr("Middle-click to close an app"), tr("Closes all its windows instead of opening a new one"), cfg.bar.middle_click_closes, |c| c.bar.middle_click_closes ^= true);

@@ -56,3 +56,39 @@ fn find(dir: &str, filter: &str, max: usize) -> Result<Vec<Hit>> {
         .filter(|h| !h.path.is_empty() && !OF_NO_USE.iter().any(|p| h.path.contains(p)))
         .collect())
 }
+
+/// What is in a folder, without what Windows hides. `None` if it cannot be read. May take long on a disk that sleeps.
+pub fn list(dir: &str) -> Option<Vec<smooth_core::folders::Entry>> {
+    use std::os::windows::fs::MetadataExt;
+    use std::time::UNIX_EPOCH;
+    const HIDDEN_OR_SYSTEM: u32 = 2 | 4;
+    let all = std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| {
+        let m = e.metadata().ok()?;
+        // A link to a folder leads into it, too.
+        let folder = m.is_dir() || m.is_symlink() && e.path().is_dir();
+        (m.file_attributes() & HIDDEN_OR_SYSTEM == 0).then(|| smooth_core::folders::Entry {
+            name: e.file_name().to_string_lossy().into_owned(),
+            path: e.path().to_string_lossy().into_owned(),
+            folder,
+            size: m.len(),
+            changed: m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64),
+        })
+    });
+    Some(all.collect())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lists_what_can_be_seen() {
+        let dir = std::env::temp_dir().join(format!("smooth-list-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("inside")).unwrap();
+        std::fs::write(dir.join("note.txt"), "abc").unwrap();
+        let mut v = super::list(&dir.to_string_lossy()).unwrap();
+        smooth_core::folders::sort(&mut v, false);
+        assert_eq!(v.iter().map(|e| (e.name.as_str(), e.folder)).collect::<Vec<_>>(), [("inside", true), ("note.txt", false)]);
+        assert!(v[1].size == 3 && v[1].changed > 1_700_000_000);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(super::list(&dir.to_string_lossy()).is_none());
+    }
+}

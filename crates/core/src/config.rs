@@ -102,6 +102,7 @@ pub enum Island {
     Disk,
     Network,
     Cameras,
+    Folders,
     Ai,
     Github,
     ScreenTime,
@@ -120,6 +121,7 @@ impl Island {
         Island::Disk,
         Island::Network,
         Island::Cameras,
+        Island::Folders,
         Island::Ai,
         Island::Github,
         Island::ScreenTime,
@@ -203,6 +205,11 @@ pub struct Bar {
     pub disk: DiskShows,
     /// The app with the cameras: its id or path. Empty until it has been seen.
     pub cameras: String,
+    /// Paths of the folders on the bar.
+    pub folders: Vec<String>,
+    pub folder_names: bool,
+    /// Newest first instead of by name.
+    pub folders_recent: bool,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
     pub pins: Option<Vec<String>>,
     pub hidden_apps: Vec<String>,
@@ -212,7 +219,28 @@ pub struct Bar {
     pub tray_pins: Vec<String>,
 }
 
+fn same_folder(a: &str, b: &str) -> bool {
+    let end = |p: &str| p.trim_end_matches('\\').to_lowercase();
+    end(a) == end(b)
+}
+
 impl Bar {
+    pub fn has_folder(&self, path: &str) -> bool {
+        self.folders.iter().any(|f| same_folder(f, path))
+    }
+    /// The first one brings the island along, the last one takes it away.
+    pub fn pin_folder(&mut self, path: &str, on: bool) {
+        self.folders.retain(|f| on || !same_folder(f, path));
+        if on && !path.is_empty() && !self.has_folder(path) {
+            self.folders.push(path.to_owned());
+        }
+        if self.folders.is_empty() {
+            self.order.retain(|i| *i != Island::Folders);
+        } else if on && !self.order.contains(&Island::Folders) {
+            let at = self.order.iter().position(|i| *i == Island::Status).unwrap_or(0);
+            self.order.insert(at, Island::Folders);
+        }
+    }
     pub fn toggle_tray_pin(&mut self, key: &str) {
         if self.tray_pins.iter().any(|k| k == key) {
             self.tray_pins.retain(|k| k != key);
@@ -354,6 +382,9 @@ impl Default for Bar {
             labels: true,
             disk: DiskShows::Free,
             cameras: String::new(),
+            folders: vec![],
+            folder_names: true,
+            folders_recent: false,
             pins: None,
             hidden_apps: vec![],
             icons: BTreeMap::new(),
@@ -535,6 +566,21 @@ mod tests {
         let copy = p.with_extension("broken.toml");
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), "[look\ntint = 0.5");
         let _ = (std::fs::remove_file(p), std::fs::remove_file(copy));
+    }
+    #[test]
+    fn folders_come_and_go_with_their_island() {
+        let mut b = Bar::default();
+        b.pin_folder("", true);
+        assert!(b.folders.is_empty() && !b.order.contains(&Island::Folders));
+        b.pin_folder(r"C:\Films", true);
+        b.pin_folder(r"c:\films\", true);
+        b.pin_folder(r"D:\", true);
+        assert_eq!(b.folders, [r"C:\Films", r"D:\"]);
+        assert_eq!(b.order.iter().filter(|i| **i == Island::Folders).count(), 1);
+        b.pin_folder(r"C:\FILMS", false);
+        assert!(b.order.contains(&Island::Folders) && !b.has_folder(r"C:\Films"));
+        b.pin_folder(r"D:", false);
+        assert!(b.folders.is_empty() && !b.order.contains(&Island::Folders));
     }
     #[test]
     fn values_are_clamped() {

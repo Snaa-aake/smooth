@@ -152,8 +152,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 What::Island(Island::Pill)
             }
         }
+        "folder" | "folders" | "folder-gone" => {
+            st.cfg.bar.folders = vec![r"C:\Windows".into(), r"C:\Users\Public\Downloads".into()];
+            let path = if name == "folders" { "" } else { r"C:\Windows" };
+            let mut all = os::files::list(r"C:\Windows").unwrap_or_default();
+            smooth_core::folders::sort(&mut all, name == "folder");
+            let few = all.iter().filter(|e| e.folder).take(4).chain(all.iter().filter(|e| !e.folder)).cloned().collect();
+            st.folder = Some((path.into(), (name != "folder-gone").then_some(few)));
+            What::Folder(path.into())
+        }
         "bar-more" => {
-            st.cfg.bar.order = vec![Island::Gpu, Island::Cameras, Island::Status, Island::Pill, Island::Apps];
+            st.cfg.bar.folders = vec![r"C:\Windows".into(), r"C:\Users\Public\Downloads".into()];
+            st.cfg.bar.order = vec![Island::Folders, Island::Gpu, Island::Cameras, Island::Status, Island::Pill, Island::Apps];
             return Some(vec![]);
         }
         "newer" => {
