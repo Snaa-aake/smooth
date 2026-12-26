@@ -4,7 +4,7 @@ use crate::state::*;
 use crate::ui::*;
 use smooth_core::folders::{above, label, name, Entry, PINNED};
 use smooth_core::i18n::tr;
-use smooth_core::{rect, Rect};
+use smooth_core::Rect;
 
 const PAD: f32 = 18.0;
 const TOP: f32 = 36.0;
