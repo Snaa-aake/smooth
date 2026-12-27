@@ -611,13 +611,13 @@ impl State {
             Pill::Code
         } else if self.timer.is_some() {
             Pill::Timer
-        } else if self.track.as_ref().is_some_and(|t| t.playing) {
+        } else if self.cfg.bar.media && self.track.as_ref().is_some_and(|t| t.playing) {
             Pill::Media
         } else if let Some(i) = self.next_event() {
             Pill::Next(i)
         } else if !self.busy_agents().is_empty() {
             Pill::Agents
-        } else if self.track.is_some() {
+        } else if self.cfg.bar.media && self.track.is_some() {
             Pill::Media
         } else {
             Pill::Idle
@@ -666,6 +666,31 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_is_playing_stays_off_the_bar_unless_wanted() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: Default::default(), accent: None });
+        let track = |playing| os::media::Track {
+            app: "Player".into(),
+            title: "Film.mp4".into(),
+            artist: String::new(),
+            cover: None,
+            playing,
+            position: 0.0,
+            duration: 0.0,
+            at: Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            sources: 1,
+        };
+        for playing in [true, false] {
+            st.track = Some(track(playing));
+            st.cfg.bar.media = false;
+            assert!(st.pill() == Pill::Idle);
+            st.cfg.bar.media = true;
+            assert!(st.pill() == Pill::Media);
+        }
+    }
     #[test]
     fn a_second_screen_shows_what_is_on_it() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: Default::default(), accent: None });

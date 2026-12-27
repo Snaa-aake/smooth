@@ -5,6 +5,10 @@ those who use Smooth: what they will notice, in plain words.
 
 ## 0.5.3
 
+### Changé
+
+- La barre n'affiche plus ce que tu regardes ou écoutes. Pour le remettre : Réglages → Panneau d'accueil → Afficher ce qui est lu.
+
 ### Nouveau
 
 - Dossiers épinglés sur la barre : un clic en montre le contenu dans Smooth, sans ouvrir l'Explorateur. On y entre dans les sous-dossiers, on remonte, on ouvre un fichier d'un clic, et on trie par nom ou par date.

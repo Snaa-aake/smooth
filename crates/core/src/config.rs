@@ -202,6 +202,8 @@ pub struct Bar {
     pub magnify: bool,
     pub middle_click_closes: bool,
     pub labels: bool,
+    /// The pill says what is playing.
+    pub media: bool,
     pub disk: DiskShows,
     /// The app with the cameras: its id or path. Empty until it has been seen.
     pub cameras: String,
@@ -380,6 +382,8 @@ impl Default for Bar {
             magnify: true,
             middle_click_closes: false,
             labels: true,
+            // Whoever looks at the screen does not have to know.
+            media: false,
             disk: DiskShows::Free,
             cameras: String::new(),
             folders: vec![],

@@ -529,3 +529,5 @@ This folder is empty = Ce dossier est vide
 The rest is in Explorer = La suite est dans l'Explorateur
 A click shows what is inside, right here = Un clic montre ce qu'il contient, ici même
 Names of folders = Noms des dossiers
+Show what is playing = Afficher ce qui est lu
+Titles of films, videos and music = Titres des films, vidéos et musiques
