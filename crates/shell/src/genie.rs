@@ -96,6 +96,10 @@ pub fn asked(l: isize) -> isize {
             unsafe { (*q).to = [x, y, x + 1.0, y + 1.0].map(|v| v as i16) };
         }
     }
+    if (way == "e" || way == "f") && wins::iconic(h) {
+        let (x, y) = if way == "e" { (nest.x, -32000.0) } else { (-32000.0, -32000.0) };
+        unsafe { (*q).to = [x, y, x + 1.0, y + 1.0].map(|v| v as i16) };
+    }
     if way == "d" {
         theirs(h, false);
     }
