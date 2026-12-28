@@ -18,6 +18,7 @@ pub mod g {
     pub const MUTE: char = '\u{E74F}';
     pub const POWER: char = '\u{E7E8}';
     pub const LOCK: char = '\u{E72E}';
+    pub const UNLOCK: char = '\u{E785}';
     pub const MOON: char = '\u{E708}';
     pub const RESTART: char = '\u{E777}';
     pub const SIGN_OUT: char = '\u{F3B1}';

@@ -9,6 +9,7 @@ those who use Smooth: what they will notice, in plain words.
 
 - L'îlot des disques montre maintenant chaque disque. Un clic sur l'un d'eux ouvre ses dossiers utiles, et de là tout son contenu.
 - Au départ, tu y trouves Téléchargements, Bureau, Documents, Images, Vidéos et Musique, chacun sur le disque où il est. Le « + » en ajoute, un clic droit en retire.
+- La barre se verrouille : une fois les îlots rangés, plus rien ne glisse par erreur. Clic droit sur la barre → Verrouiller la barre, ou dans Réglages → Barre.
 
 ## 0.5.3
 

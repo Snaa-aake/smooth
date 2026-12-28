@@ -543,3 +543,6 @@ No folders pinned here yet = Aucun dossier épinglé ici
 used of = utilisés sur
 Pin to its disk = Épingler à son disque
 Unpin from its disk = Détacher de son disque
+Lock the bar = Verrouiller la barre
+Unlock the bar = Déverrouiller la barre
+Islands and app icons stay where they are = Les îlots et les icônes d'applis ne bougent plus

@@ -189,6 +189,8 @@ pub struct Look {
 pub struct Bar {
     pub edge: Edge,
     pub order: Vec<Island>,
+    /// Islands and app icons cannot be dragged elsewhere.
+    pub locked: bool,
     pub all_screens: bool,
     /// Only with a bar on every screen.
     pub apps_on: AppsOn,
@@ -384,6 +386,7 @@ impl Default for Bar {
         Self {
             edge: Edge::Bottom,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
+            locked: false,
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
