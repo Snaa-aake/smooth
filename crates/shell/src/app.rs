@@ -407,6 +407,7 @@ impl App {
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
             self.refresh(dirty);
+            self.nests();
         }
         let now = Instant::now();
         let mut next = None::<Instant>;
@@ -418,6 +419,31 @@ impl App {
         self.timers.iter().map(|t| t.1).chain(next).min()
     }
 
+    /// Tell the animation where the icons of the windows are now.
+    fn nests(&self) {
+        let time = if self.st.cfg.look.genie { self.motion.genie() } else { Duration::ZERO };
+        crate::genie::set_up(time, self.screens.first().map_or(0, |s| s.show));
+        if time.is_zero() {
+            return;
+        }
+        let mut all = std::collections::HashMap::new();
+        for s in self.screens.iter().filter(|s| s.side == Side::Here) {
+            let Some(f) = s.surface(Slot::Bar(Island::Apps)) else { continue };
+            for spot in &f.page.out.spots {
+                let Act::App(id) = &spot.act else { continue };
+                let (w, r) = (spot.r.w.min(spot.r.h) * 0.6, spot.r.offset(f.rect.x, f.rect.y));
+                let r = r.center(w, w);
+                let r = rect(s.m.x as f32 + r.x * s.scale, s.m.y as f32 + r.y * s.scale, r.w * s.scale, r.h * s.scale);
+                for w in self.st.windows_on(id, s.m.id) {
+                    // The bar of its own screen comes first.
+                    if w.monitor == s.m.id || !all.contains_key(&w.hwnd) {
+                        all.insert(w.hwnd, r);
+                    }
+                }
+            }
+        }
+        crate::genie::nests(all);
+    }
     fn refresh(&mut self, dirty: u32) {
         let mut failed = false;
         for s in &mut self.screens {
@@ -827,6 +853,9 @@ impl App {
     }
     /// Another window came to the front.
     fn activated(&mut self) {
+        if crate::genie::on() {
+            crate::genie::look(self.st.wins.iter().filter(|w| !w.minimized).map(|w| w.hwnd));
+        }
         let h = wins::root_owner(wins::foreground());
         if self.screens.iter().any(|s| s.input == h) || h == 0 {
             return;
@@ -896,7 +925,12 @@ impl App {
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
             Msg::Windows(wins::Change::Foreground) => self.tray_foreground(false),
-            Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
+            Msg::Windows(wins::Change::Moved) => {
+                if crate::genie::on() {
+                    crate::genie::look(std::iter::once(st.active));
+                }
+                self.after(Tick::Look, 60)
+            }
             Msg::Windows(wins::Change::Taskbar) => {
                 if !self.run.trial {
                     taskbar::cover();

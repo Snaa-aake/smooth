@@ -1,6 +1,7 @@
 //! Springs that can be interrupted at any moment without a jump, and the motion
 //! tokens the shell is built from. No OS code.
 
+pub mod genie;
 use std::time::{Duration, Instant};
 
 /// A mass-1 spring. `omega` is the undamped angular frequency in rad/s, `zeta` the damping ratio.
@@ -209,6 +210,10 @@ impl Motion {
         } else {
             self.time(520.0)
         }
+    }
+    /// A window going into its icon.
+    pub fn genie(&self) -> Duration {
+        self.time(430.0)
     }
     /// Light spreading from a click.
     pub fn bloom(&self) -> Duration {
