@@ -99,6 +99,7 @@ impl Gfx {
             gfx: self.clone(),
             surface: RefCell::new(None),
             size: Cell::new((0, 0)),
+            edge: Cell::new(0),
             painted: Cell::new(0),
         })
     }
@@ -137,13 +138,17 @@ pub struct Layer {
     gfx: Rc<Gfx>,
     surface: RefCell<Option<CompositionDrawingSurface>>,
     size: Cell<(i32, i32)>,
+    /// Empty pixels around the picture.
+    edge: Cell<i32>,
     painted: Cell<u64>,
 }
 
 impl Layer {
     /// Paint `w`×`h` DIPs at `scale`. The surface is reused while the size stays the same.
     pub fn paint(&self, w: f32, h: f32, scale: f32, draw: impl FnOnce(&mut Painter)) -> Result<()> {
-        let px = ((w * scale).ceil().max(1.0) as i32, (h * scale).ceil().max(1.0) as i32);
+        let e = self.edge.get();
+        let own = ((w * scale).ceil().max(1.0) as i32, (h * scale).ceil().max(1.0) as i32);
+        let px = (own.0 + 2 * e, own.1 + 2 * e);
         unsafe {
             let mut slot = self.surface.borrow_mut();
             if slot.is_none() {
@@ -161,11 +166,11 @@ impl Layer {
                 interop.Resize(windows::Win32::Foundation::SIZE { cx: px.0, cy: px.1 })?;
                 self.size.set(px);
             }
-            self.visual.SetSize(Vector2 { X: px.0 as f32, Y: px.1 as f32 })?;
+            self.visual.SetSize(Vector2 { X: own.0 as f32, Y: own.1 as f32 })?;
             let mut at = POINT::default();
             let dc: ID2D1DeviceContext = interop.BeginDraw(None, &mut at)?;
             dc.SetDpi(96.0, 96.0);
-            let base = Matrix3x2 { M11: scale, M12: 0.0, M21: 0.0, M22: scale, M31: at.x as f32, M32: at.y as f32 };
+            let base = Matrix3x2 { M11: scale, M12: 0.0, M21: 0.0, M22: scale, M31: (at.x + e) as f32, M32: (at.y + e) as f32 };
             dc.SetTransform(&base);
             dc.Clear(None);
             draw(&mut Painter::new(&dc, &self.gfx, base, scale, (w, h)));
@@ -177,6 +182,19 @@ impl Layer {
     /// Pixels that scale with the visual, for things that get magnified.
     pub fn stretch(&self) -> Result<()> {
         self.brush.SetStretch(CompositionStretch::Fill)
+    }
+    /// The same for a picture next to others. Surfaces share memory, and the outermost pixels of one that is made smaller
+    /// mix with whatever lies beside it, unless that is empty. Call it before the first `paint`, and `fit` after each.
+    pub fn alone(&self) {
+        self.edge.set(2);
+    }
+    /// Fill `w`×`h` pixels, with the empty edge outside of them.
+    pub fn fit(&self, w: f32, h: f32) -> Result<()> {
+        let (px, e) = (self.size.get(), 2 * self.edge.get());
+        self.brush.SetStretch(CompositionStretch::Fill)?;
+        self.brush.SetCenterPoint(Vector2 { X: w / 2.0, Y: h / 2.0 })?;
+        self.brush.SetScale(Vector2 { X: px.0 as f32 / (px.0 - e) as f32, Y: px.1 as f32 / (px.1 - e) as f32 })?;
+        self.visual.SetSize(Vector2 { X: w, Y: h })
     }
     /// The device was replaced since this was painted.
     pub fn stale(&self) -> bool {

@@ -462,6 +462,7 @@ impl Page {
                     let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w;
                     if live.pic.is_none() {
                         let (holder, l) = (cx.gfx.compositor.CreateContainerVisual()?, cx.gfx.layer()?);
+                        l.alone();
                         holder.Children()?.InsertAtTop(&l.visual)?;
                         kids.InsertAtTop(&holder)?;
                         live.pic = Some((holder, l));
@@ -474,8 +475,7 @@ impl Page {
                             let a = p.area();
                             draw_sprite(p, &cx.st.pal, &s.draw, a)
                         })?;
-                        l.stretch()?;
-                        l.visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
+                        l.fit(r.w, r.h)?;
                         holder.SetSize(Vector2 { X: r.w, Y: r.h })?;
                     }
                     if fresh {

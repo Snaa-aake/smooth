@@ -122,7 +122,10 @@ pub struct Shortcut {
 pub fn mend(pins: &[String], shortcuts: &[Shortcut], apps: &[(&str, &str)]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for p in pins {
-        let known = apps.iter().any(|a| a.0 == p);
+        // Of the folders Windows gives a name instead of a program, which starts nothing.
+        let folders = p.eq_ignore_ascii_case(EXPLORER) || shortcuts.iter().any(|s| s.program == *p && s.id.eq_ignore_ascii_case(EXPLORER));
+        let p = if folders { &EXPLORER.to_string() } else { p };
+        let known = folders || apps.iter().any(|a| a.0 == p);
         let shortcut = shortcuts.iter().find(|s| s.id == *p);
         let exe = if p.contains(":\\") { p } else { shortcut.map_or("", |s| &s.program) };
         let app = if known { None } else { match_app("", exe, apps) };
@@ -154,7 +157,9 @@ pub fn folders_pin<'a>(pins: &'a [String], shortcuts: &[Shortcut]) -> Option<&'a
         let s = s.to_lowercase();
         s == EXPLORER.to_lowercase() || s.ends_with("\\explorer.exe") || s.contains("52205fd8-5dfb-447d-801a-d0b52f2e83e1")
     };
-    pins.iter().find(|p| p.eq_ignore_ascii_case(EXPLORER)).or_else(|| pins.iter().find(|p| is(p) || shortcuts.iter().any(|s| (s.file == **p || s.id == **p) && (is(&s.id) || is(&s.program)))))
+    pins.iter()
+        .find(|p| p.eq_ignore_ascii_case(EXPLORER))
+        .or_else(|| pins.iter().find(|p| is(p) || shortcuts.iter().any(|s| [&s.file, &s.id, &s.program].contains(p) && (is(&s.id) || is(&s.program)))))
 }
 
 /// `C:\Apps\Cameras.exe`, also `Cameras-1.2.exe`. The camera of Windows has only one of them in its name.
@@ -187,6 +192,9 @@ mod tests {
         assert_eq!(folders_pin(&s(&["x", "microsoft.windows.explorer"]), &[]).unwrap(), "microsoft.windows.explorer");
         assert_eq!(folders_pin(&s(&["x", r"C:\Windows\Explorer.EXE"]), &[]).unwrap(), r"C:\Windows\Explorer.EXE");
         assert_eq!(folders_pin(&s(&["x", r"C:\Pins\File Explorer.lnk"]), &[lnk]).unwrap(), r"C:\Pins\File Explorer.lnk");
+        // Windows calls it by its name where the program should be, and in the language of the user.
+        let named = Shortcut { id: EXPLORER.into(), program: "Explorateur de fichiers".into(), file: String::new() };
+        assert_eq!(folders_pin(&s(&["x", "Explorateur de fichiers"]), &[named]).unwrap(), "Explorateur de fichiers");
         assert_eq!(folders_pin(&s(&["x", r"C:\Apps\iexplorer.exe"]), &[]), None);
     }
     #[test]

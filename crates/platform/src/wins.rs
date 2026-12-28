@@ -35,7 +35,7 @@ pub struct Win {
 impl Win {
     /// A folder, in the program that is also the desktop.
     pub fn is_folder(&self) -> bool {
-        self.exe.to_lowercase().ends_with("\\explorer.exe") && matches!(class(hwnd(self.hwnd)).as_str(), "CabinetWClass" | "ExploreWClass")
+        matches!(class(hwnd(self.hwnd)).as_str(), "CabinetWClass" | "ExploreWClass")
     }
 }
 

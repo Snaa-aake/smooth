@@ -55,10 +55,10 @@ impl Stage {
             }
             c.size = (size.cx as f32, size.cy as f32);
             let whole = RECT { left: 0, top: 0, right: size.cx, bottom: size.cy };
+            // No source: it would count from the invisible edge of the window, and all of it is what comes without.
             let p = DWM_THUMBNAIL_PROPERTIES {
-                dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY | ENABLE_3D,
+                dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_OPACITY | ENABLE_3D,
                 rcDestination: whole,
-                rcSource: whole,
                 opacity: 255,
                 fVisible: true.into(),
                 ..Default::default()

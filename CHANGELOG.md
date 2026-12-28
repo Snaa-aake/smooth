@@ -3,6 +3,14 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.5.5
+
+### Corrigé
+
+- Réduire une fenêtre ne fait plus apparaître un flash de cette fenêtre avant qu'elle parte dans son icône.
+- L'icône de l'explorateur réduit et rouvre le dossier déjà ouvert, au lieu d'en ouvrir un nouveau à chaque clic.
+- Plus de trait fin à droite du bouton Démarrer.
+
 ## 0.5.4
 
 ### Nouveau

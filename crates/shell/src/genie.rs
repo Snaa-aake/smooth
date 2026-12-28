@@ -143,6 +143,7 @@ fn aimed(p: POINT) -> Option<isize> {
             return None;
         }
         let r = wins::seen(h)?;
+        let (x, y) = (p.x as f32 - r.x, p.y as f32 - r.y);
         // Asking makes the other program work, so only where such a button can be.
         if p.y as f32 > r.y + 80.0 || (p.x as f32) < r.right() - 420.0 {
             return None;
@@ -150,9 +151,21 @@ fn aimed(p: POINT) -> Option<isize> {
         let place = LPARAM(((p.y as u16 as u32) << 16 | p.x as u16 as u32) as i32 as isize);
         let says = |w: HWND| {
             let mut v = 0usize;
-            SendMessageTimeoutW(w, WM_NCHITTEST, WPARAM(0), place, SMTO_ABORTIFHUNG, 30, Some(&mut v)).0 != 0 && v == HTMINBUTTON as usize
+            let asked = SendMessageTimeoutW(w, WM_NCHITTEST, WPARAM(0), place, SMTO_ABORTIFHUNG, 30, Some(&mut v)).0 != 0;
+            asked.then_some(v as u32)
         };
-        (says(root) || at != root && says(at)).then_some(h)
+        let button = match says(root) {
+            Some(HTMINBUTTON) => true,
+            // The usual title bar does not tell its buttons apart to others. There are three, and this is the first.
+            Some(HTCAPTION) => {
+                let mut b = RECT::default();
+                let known = DwmGetWindowAttribute(root, DWMWA_CAPTION_BUTTON_BOUNDS, &mut b as *mut _ as _, size_of::<RECT>() as u32).is_ok();
+                let (left, wide) = (b.left as f32, (b.right - b.left) as f32);
+                known && wide > 0.0 && x >= left - 8.0 && x < left + wide * 0.36 && y >= 0.0 && y <= b.bottom as f32
+            }
+            _ => at != root && says(at) == Some(HTMINBUTTON),
+        };
+        button.then_some(h)
     }
 }
 fn pressed() -> bool {

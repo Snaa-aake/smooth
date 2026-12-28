@@ -75,8 +75,8 @@ For the same reason a spring from a value to the same value is not started at al
 A window that is minimised is drawn into its icon by `compose/genie.rs`: 36 strips, each a live picture of the window that shows through a clip and is
 bent into a trapezium. Measured: a minimised window keeps its
 last picture. When `HSHELL_GETMINRECT` arrives (its rectangle is four 16-bit numbers) the window is minimised already, so its place has to be remembered.
-It is too late to switch Windows' own animation off then, so it is sent far off the screen, under the cloth. On the way back
-`DWMWA_TRANSITIONS_FORCEDISABLED` works, on windows of other programs as well.
+It is too late to switch Windows' own animation off then. `DWMWA_TRANSITIONS_FORCEDISABLED` works before, on windows of other programs as well, so it is
+set when the pointer is on the button that minimises, or an icon was clicked. Sending Windows' picture far off the screen instead shows as a flash.
 
 If Windows is set to show no animations, values jump and only short fades remain.
 
