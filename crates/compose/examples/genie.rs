@@ -80,7 +80,7 @@ fn main() {
         println!("animations: {:?}", SystemParametersInfoW(SPI_SETCLIENTAREAANIMATION, 0, Some(1 as _), SPIF_SENDCHANGE));
         let mut p = std::process::Command::new(std::env::current_exe().unwrap()).arg("child").spawn().unwrap();
         wait(1500);
-        let mut s = std::process::Command::new(&first).arg("--try").spawn().unwrap();
+        let mut s = std::process::Command::new(&first).arg("--try").env("SMOOTH_TEST", "1").spawn().unwrap();
         wait(9000);
         let c = FindWindowW(w!("GenieChild"), None).unwrap();
         println!("genie window: {:?}  smooth ended: {:?}", FindWindowW(w!("SmoothGenie"), None), s.try_wait());

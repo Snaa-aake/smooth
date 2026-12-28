@@ -175,11 +175,15 @@ impl Show {
         match j {
             Job::Away(h, nest, state, tx) => {
                 // Many at once, as with "show desktop", are too much of it.
+                eprintln!("G away {h:x} nest {nest:?}");
+                let t0 = Instant::now();
                 let busy = self.flight.as_ref().is_some_and(|f| f.window != h && f.began.elapsed() < Duration::from_millis(50));
                 if !busy {
                     self.finish();
                     if let Some(f) = self.lay(h, nest, false) {
+                        eprintln!("G laid after {:?} at {:?} busy {busy}", t0.elapsed(), f.place);
                         let ours = theirs(h, false);
+                        eprintln!("G ours {ours} state {} after {:?}", state.load(SeqCst), t0.elapsed());
                         if ours && state.compare_exchange(ASKED, TAKEN, SeqCst, SeqCst).is_ok() {
                             self.flight = Some(f);
                         } else {
@@ -215,6 +219,7 @@ impl Show {
             let _ = SetWindowPos(self.win, Some(after), at[0], at[1], at[2], at[3], SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         let t = if back { 1.0 } else { 0.0 };
+        let t1 = Instant::now();
         let made = self.stage.take(h).and_then(|cloth| {
             let known = PLACES.lock().unwrap().get(&h).copied();
             let place = known.filter(|p| (p.w - cloth.size.0).abs() < 3.0 && (p.h - cloth.size.1).abs() < 3.0).or_else(|| wins::home(h, cloth.size));
@@ -228,6 +233,7 @@ impl Show {
             let _ = self.stage.pose(&f.cloth, f.place, f.nest, t);
             Some(f)
         });
+        eprintln!("G take and pose {:?} made {}", t1.elapsed(), made.is_some());
         if made.is_none() {
             self.hide();
         }
@@ -241,6 +247,7 @@ impl Show {
         f.last = now;
         f.t = (f.t + if f.back { -by } else { by }).clamp(0.0, 1.0);
         let _ = self.stage.pose(&f.cloth, f.place, f.nest, f.t);
+        eprintln!("G t {:.2} posed in {:?}", f.t, now.elapsed());
         let there = f.t == if f.back { 0.0 } else { 1.0 };
         // Waits for the next picture of the screen.
         if unsafe { DwmFlush() }.is_err() {
@@ -257,6 +264,7 @@ impl Show {
             let _ = self.stage.pose(&f.cloth, f.place, f.nest, 0.0);
             theirs(f.window, false);
             wins::activate(f.window);
+            eprintln!("G asked back");
             // The real one is there before its picture goes.
             let began = Instant::now();
             while wins::iconic(f.window) && began.elapsed() < Duration::from_millis(400) {
