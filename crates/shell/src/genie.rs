@@ -144,6 +144,9 @@ fn run() -> Result<()> {
         let stage = Stage::new(win.0 as isize)?;
         WINDOW.store(win.0 as isize, SeqCst);
         let mut show = Show { win, stage, corner: (0.0, 0.0), flight: None };
+        let at = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m));
+        let how = if std::env::var_os("GENIE_STAY").is_some() { SWP_SHOWWINDOW } else { Default::default() };
+        let _ = SetWindowPos(win, Some(HWND_TOPMOST), at[0], at[1], at[2], at[3], SWP_NOACTIVATE | how);
         let mut m = MSG::default();
         loop {
             if show.flight.is_none() {
@@ -212,15 +215,18 @@ impl Show {
     /// The cloth on top of the window, or in the icon.
     fn lay(&mut self, h: isize, nest: Rect, back: bool) -> Option<Flight> {
         unsafe {
+            let t2 = Instant::now();
             let at = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m));
             self.corner = (at[0] as f32, at[1] as f32);
             let below = HWND(BAR.load(SeqCst) as _);
             let after = if IsWindow(Some(below)).as_bool() { below } else { HWND_TOPMOST };
             let _ = SetWindowPos(self.win, Some(after), at[0], at[1], at[2], at[3], SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            eprintln!("G shown in {:?}", t2.elapsed());
         }
         let t = if back { 1.0 } else { 0.0 };
         let t1 = Instant::now();
         let made = self.stage.take(h).and_then(|cloth| {
+            eprintln!("G taken in {:?}", t1.elapsed());
             let known = PLACES.lock().unwrap().get(&h).copied();
             let place = known.filter(|p| (p.w - cloth.size.0).abs() < 3.0 && (p.h - cloth.size.1).abs() < 3.0).or_else(|| wins::home(h, cloth.size));
             let Some(place) = place else {
@@ -280,6 +286,9 @@ impl Show {
     }
     /// Nothing may lie over everything while there is nothing to see: games would notice.
     fn hide(&self) {
+        if std::env::var_os("GENIE_STAY").is_some() {
+            return;
+        }
         unsafe {
             let _ = ShowWindow(self.win, SW_HIDE);
         }
