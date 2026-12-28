@@ -459,6 +459,7 @@ impl App {
         let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
         let widget = match self.shown.panel.as_ref().map(|p| &p.what) {
             Some(What::Widget(i)) => Some(*i),
+            Some(What::Disk(_)) => Some(Island::Disk),
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Gpu | Island::Disk | Island::Network);
@@ -1078,6 +1079,7 @@ impl App {
                     self.dirty |= topic::VIEW;
                 }
             }
+            Msg::ChosenOnDisk(path) => self.pin_on_disk(&path, true),
             Msg::ChosenFolder(path) => self.set(move |c| c.bar.pin_folder(&path, true)),
             Msg::ChosenIcon(id, path) => self.set(move |c| {
                 c.bar.icons.insert(id.clone(), path.clone());
@@ -1503,6 +1505,7 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Folder(_) => Island::Folders,
+            What::Disk(_) => Island::Disk,
             What::Weather | What::Quick(_) => Island::Status,
             What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
             What::Windows(_) => Island::Apps,
@@ -1553,6 +1556,10 @@ impl App {
         self.soft = true;
         self.dirty |= topic::VIEW;
     }
+    pub fn pin_on_disk(&mut self, path: &str, on: bool) {
+        let usual = self.st.disk_folders();
+        self.set(|c| c.bar.pin_on_disk(path, on, &usual));
+    }
     /// Have ready what a panel is going to show.
     pub fn prepare(&mut self, w: &What) {
         self.st.mixer = false;
@@ -1590,8 +1597,8 @@ impl App {
             }
             What::Update if self.st.update.release.is_none() => self.look_for_update(),
             What::Folder(p) if p == smooth_core::folders::PINNED => {
-                use smooth_core::folders::{name, Entry};
-                let all = self.st.cfg.bar.folders.iter().map(|p| Entry { name: name(p).into(), path: p.clone(), folder: true, size: 0, changed: 0 }).collect();
+                use smooth_core::folders::Entry;
+                let all = self.st.cfg.bar.folders.iter().map(|p| Entry { name: self.st.folder_name(p), path: p.clone(), folder: true, size: 0, changed: 0 }).collect();
                 self.st.folder = Some((p.clone(), Some(all)));
             }
             What::Folder(p) => jobs::folder(&self.link, p.clone()),
@@ -1601,7 +1608,7 @@ impl App {
                 self.st.screen_day = 0;
                 self.screen_time();
             }
-            What::Widget(Island::Memory | Island::Cpu | Island::Gpu | Island::Disk | Island::Network) => {
+            What::Disk(_) | What::Widget(Island::Memory | Island::Cpu | Island::Gpu | Island::Disk | Island::Network) => {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }

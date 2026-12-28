@@ -59,6 +59,16 @@ pub fn above(path: &str) -> String {
         None => PINNED.into(),
     }
 }
+/// Is it somewhere on this disk? The disk itself is not.
+pub fn on_disk(path: &str, letter: char) -> bool {
+    let mut c = path.chars();
+    c.next().is_some_and(|l| l.eq_ignore_ascii_case(&letter)) && c.next() == Some(':') && !c.as_str().trim_matches(['\\', '/']).is_empty()
+}
+/// The disk a folder is on.
+pub fn disk(path: &str) -> Option<char> {
+    let l = path.chars().next().filter(|l| l.is_ascii_alphabetic())?.to_ascii_uppercase();
+    on_disk(path, l).then_some(l)
+}
 /// Shortcuts look like what they lead to.
 pub fn label(e: &Entry) -> &str {
     let cut = |end: &str| e.name.len().checked_sub(end.len()).filter(|i| *i > 0 && e.name.is_char_boundary(*i) && e.name[*i..].eq_ignore_ascii_case(end)).map(|i| &e.name[..i]);
@@ -96,6 +106,11 @@ mod tests {
         ] {
             assert_eq!((name(p), above(p).as_str()), (n, up), "{p}");
         }
+    }
+    #[test]
+    fn disks() {
+        assert_eq!([r"d:\Films", r"D:\", "D:", r"\\nas\films", "", "é:\\x"].map(disk), [Some('D'), None, None, None, None, None]);
+        assert!(on_disk(r"d:\Films", 'D') && !on_disk(r"C:\Films", 'D'));
     }
     #[test]
     fn shortcuts() {

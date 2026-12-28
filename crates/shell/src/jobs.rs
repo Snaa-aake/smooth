@@ -68,6 +68,8 @@ pub enum Msg {
     ChosenIcon(String, String),
     Folder(String, Option<Vec<smooth_core::folders::Entry>>),
     ChosenFolder(String),
+    /// For the panel of a disk.
+    ChosenOnDisk(String),
     /// Colour under the pointer while picking; `true` when it was clicked.
     Picked(Option<(Color, i32, i32, bool)>),
 }
@@ -288,11 +290,12 @@ pub fn folder(link: &Link, path: String) {
         link.send(Msg::Folder(path, all));
     });
 }
-pub fn choose_folder(link: &Link) {
+/// `disk`: for the panel of this one, not for the bar.
+pub fn choose_folder(link: &Link, disk: Option<char>) {
     let link = link.clone();
     thread("choose folder", move || {
-        if let Some(p) = crate::pick::folder() {
-            link.send(Msg::ChosenFolder(p));
+        if let Some(p) = crate::pick::folder(disk.map(|l| format!("{l}:\\"))) {
+            link.send(if disk.is_some() { Msg::ChosenOnDisk(p) } else { Msg::ChosenFolder(p) });
         }
     });
 }

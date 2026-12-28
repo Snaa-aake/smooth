@@ -2,13 +2,14 @@
 use super::home::ago;
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::folders::{above, label, name, Entry, PINNED};
+use smooth_core::config::Island;
+use smooth_core::folders::{above, label, Entry, PINNED};
 use smooth_core::i18n::tr;
 use smooth_core::Rect;
 
 const PAD: f32 = 18.0;
 const TOP: f32 = 36.0;
-const ROW: f32 = 46.0;
+pub const ROW: f32 = 46.0;
 /// More would only be scrolled past.
 const MOST: usize = 500;
 
@@ -26,6 +27,13 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     (420.0, (PAD * 2.0 + TOP + 10.0 + rows(st).clamp(4, 10) as f32 * ROW).min(ctx.h - 90.0))
 }
 
+/// Around a disk is its own panel, if the bar has the disks.
+fn up(st: &State, path: &str) -> What {
+    let over = above(path);
+    let letter = path.chars().next().filter(|l| over == PINNED && st.cfg.bar.order.contains(&Island::Disk) && st.stats.disks.iter().any(|d| d.letter == *l));
+    letter.map_or(What::Folder(over), What::Disk)
+}
+
 pub fn draw(ui: &mut Ui, path: &str) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area().inset(PAD, PAD);
@@ -35,7 +43,7 @@ pub fn draw(ui: &mut Ui, path: &str) {
         ui.icon_button(top.cut_right(34.0).center(32.0, 32.0), g::ADD, tr("Pin a folder"), Act::ChooseFolder);
         ui.text(tr("Pinned folders"), top, 15.0, 600, c.text);
     } else {
-        ui.icon_button(top.cut_left(34.0).center(32.0, 32.0), g::UP, tr("Folder above"), Act::Open(What::Folder(above(path))));
+        ui.icon_button(top.cut_left(34.0).center(32.0, 32.0), g::UP, tr("Folder above"), Act::Open(up(st, path)));
         top.cut_left(8.0);
         ui.icon_button(top.cut_right(34.0).center(32.0, 32.0), g::WINDOW, tr("Open in Explorer"), Act::Url(path.into()));
         let on = st.cfg.bar.has_folder(path);
@@ -45,7 +53,7 @@ pub fn draw(ui: &mut Ui, path: &str) {
         let what = if recent { tr("Sort by name") } else { tr("Newest first") };
         ui.icon_button(top.cut_right(34.0).center(32.0, 32.0), if recent { g::CLOCK } else { g::TEXT }, what, Act::SortFolder(!recent));
         top.cut_right(6.0);
-        ui.text(name(path), top, 15.0, 600, c.text);
+        ui.text(&st.folder_name(path), top, 15.0, 600, c.text);
     }
     match here(st, path) {
         None => {}
@@ -70,7 +78,7 @@ pub fn body(ui: &mut Ui, path: &str) {
     }
 }
 
-fn row(ui: &mut Ui, e: &Entry, r: Rect) {
+pub fn row(ui: &mut Ui, e: &Entry, r: Rect) {
     let (st, c) = (ui.st, ui.c);
     let q = r.inset(0.0, 1.5);
     let act = if e.folder { Act::Open(What::Folder(e.path.clone())) } else { Act::Url(e.path.clone()) };
@@ -96,5 +104,5 @@ fn row(ui: &mut Ui, e: &Entry, r: Rect) {
 
 /// The lines about folders in the settings.
 pub fn pinned(st: &State) -> Vec<(String, String, Act)> {
-    st.cfg.bar.folders.iter().map(|p| (name(p).to_string(), p.clone(), Act::PinFolder(p.clone(), false))).collect()
+    st.cfg.bar.folders.iter().map(|p| (st.folder_name(p), p.clone(), Act::PinFolder(p.clone(), false))).collect()
 }

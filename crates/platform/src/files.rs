@@ -57,6 +57,25 @@ fn find(dir: &str, filter: &str, max: usize) -> Result<Vec<Hit>> {
         .collect())
 }
 
+/// The folders every user has, wherever they were moved to, with their names in English. Asked for once.
+pub fn usual() -> &'static [(String, &'static str)] {
+    use windows::Win32::UI::Shell::*;
+    static ALL: std::sync::OnceLock<Vec<(String, &'static str)>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        [
+            (&FOLDERID_Downloads, "Downloads"),
+            (&FOLDERID_Desktop, "Desktop"),
+            (&FOLDERID_Documents, "Documents"),
+            (&FOLDERID_Pictures, "Pictures"),
+            (&FOLDERID_Videos, "Videos"),
+            (&FOLDERID_Music, "Music"),
+        ]
+        .into_iter()
+        .filter_map(|(id, name)| Some((crate::apps::known_dir(id)?.to_string_lossy().into_owned(), name)))
+        .collect()
+    })
+}
+
 /// What is in a folder, without what Windows hides. `None` if it cannot be read. May take long on a disk that sleeps.
 pub fn list(dir: &str) -> Option<Vec<smooth_core::folders::Entry>> {
     use std::os::windows::fs::MetadataExt;

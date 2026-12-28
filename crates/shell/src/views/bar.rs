@@ -91,10 +91,6 @@ fn detail(st: &State, i: Island) -> String {
             Some(h) => format!("{}, {h} °C", percent(g.load)),
             None => percent(g.load),
         }),
-        Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
-            DiskShows::Free => format!("{}: {} {}", d.letter, bytes(d.free), tr("free")),
-            DiskShows::Activity => format!("{}: {} {}", d.letter, percent(d.busy), tr("active")),
-        }),
         Island::Network => format!("{} {}, {} {}", tr("Download"), speed(s.down), tr("Upload"), speed(s.up)),
         Island::Ai => {
             let all: Vec<_> = on_bar(st).map(|(p, w)| format!("{} {}", p.name, percent(st.cfg.ai.shown(w.used / 100.0)))).collect();
@@ -138,13 +134,12 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
             let id = &st.cfg.bar.cameras;
             Some((tr("Cameras").into(), if id.is_empty() { Act::Open(What::Settings(Page::Bar)) } else { Act::App(id.clone()) }))
         }
-        Island::Disk => w("Disks"),
         Island::Network => w("Network"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
-        Island::Status | Island::Apps | Island::Tray | Island::Folders => None,
+        Island::Status | Island::Apps | Island::Tray | Island::Folders | Island::Disk => None,
     }
 }
 
@@ -266,7 +261,7 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
 
 /// Every pinned folder is a button. Those without a place are behind the last one.
 fn folders(f: &mut Flow, st: &State, ctx: Ctx) {
-    use smooth_core::folders::{name, PINNED};
+    use smooth_core::folders::PINNED;
     let c = f.c;
     let all = &st.cfg.bar.folders;
     let names = st.cfg.bar.folder_names;
@@ -274,7 +269,7 @@ fn folders(f: &mut Flow, st: &State, ctx: Ctx) {
     let visible = if all.len() > slots { slots - 1 } else { all.len() };
     f.gap(5.0);
     for p in &all[..visible] {
-        let n = name(p);
+        let n = &st.folder_name(p);
         let text = if names { (f.sh.measure(n, 12.5, 600, None).0.ceil() + 1.0).min(96.0) } else { 0.0 };
         f.add(if names { text + 41.0 } else { 34.0 }, |ui, r| {
             let q = r.center(r.w, 32.0);
@@ -302,6 +297,52 @@ fn folders(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
 }
 
+/// Every disk is a button. Those without a place are behind the last one.
+fn disks(f: &mut Flow, st: &State, ctx: Ctx) {
+    let c = f.c;
+    let all = &st.stats.disks;
+    let slots = ((ctx.w * 0.22 / 120.0) as usize).max(2);
+    let visible = if all.len() > slots { slots - 1 } else { all.len() };
+    let button = |f: &mut Flow, label: &str, detail: String, act: Act, alt: Act, draw: &dyn Fn(&mut Flow)| {
+        let from = f.x;
+        f.gap(8.0);
+        draw(f);
+        f.gap(8.0);
+        let r = rect(from, 4.0, f.x - from, f.h - 8.0);
+        if let Some(ui) = &mut f.ui {
+            let s = ui.spot(r, label, 16.0, act);
+            (s.alt, s.detail) = (alt, detail);
+        }
+    };
+    f.gap(5.0);
+    for d in &all[..visible] {
+        let used = if d.total > 0 { 1.0 - d.free as f32 / d.total as f32 } else { 0.0 };
+        let (detail, v) = match st.cfg.bar.disk {
+            DiskShows::Free => (format!("{} {}", bytes(d.free), tr("free")), used),
+            DiskShows::Activity => (format!("{} {}", percent(d.busy), tr("active")), d.busy),
+        };
+        let menu = Act::Open(What::Menu(Menu::Folder(format!("{}:\\", d.letter))));
+        button(f, &st.disk_name(d.letter), detail, Act::Toggle(What::Disk(d.letter)), menu, &|f| {
+            gauge(f, v, g::DISK);
+            f.gap(7.0);
+            f.text(&format!("{}:", d.letter), 13.0, 600, c.text);
+            f.gap(5.0);
+            match st.cfg.bar.disk {
+                DiskShows::Free => f.text(&bytes(d.free), 12.5, 400, c.dim),
+                DiskShows::Activity => f.sized(&percent(d.busy), "88%", 12.5, 400, c.dim),
+            }
+        });
+    }
+    if visible < all.len() || all.is_empty() {
+        let rest = if all.is_empty() { String::new() } else { format!("+{}", all.len() - visible) };
+        button(f, tr("Disks"), String::new(), Act::Toggle(What::Widget(Island::Disk)), Act::Open(What::Menu(Menu::Bar)), &|f| match rest.as_str() {
+            "" => f.icon(g::DISK, 15.0, c.dim),
+            n => f.text(n, 12.0, 600, c.dim),
+        });
+    }
+    f.gap(5.0);
+}
+
 fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
@@ -310,6 +351,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
         Island::Folders => return folders(f, st, ctx),
+        Island::Disk => return disks(f, st, ctx),
         Island::Status => {
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
@@ -404,24 +446,6 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.icon(g::CAMERA, 15.0, if open { c.accent } else { c.dim });
             f.gap(8.0);
             f.text(tr("Cameras"), 13.0, 600, c.text);
-        }
-        Island::Disk => {
-            let d = st.stats.disks.first().cloned().unwrap_or_default();
-            match st.cfg.bar.disk {
-                DiskShows::Free => {
-                    let v = if d.total > 0 { 1.0 - d.free as f32 / d.total as f32 } else { 0.0 };
-                    gauge(f, v, g::DISK);
-                    f.gap(8.0);
-                    f.text(&bytes(d.free), 13.0, 600, c.text);
-                    f.gap(5.0);
-                    f.text(tr("free"), 12.5, 400, c.dim);
-                }
-                DiskShows::Activity => {
-                    gauge(f, d.busy, g::DISK);
-                    f.gap(8.0);
-                    f.sized(&percent(d.busy), "88%", 13.0, 600, c.text);
-                }
-            }
         }
         Island::Network => {
             for (glyph, v) in [('↓', st.stats.down), ('↑', st.stats.up)] {

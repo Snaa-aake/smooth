@@ -161,6 +161,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.folder = Some((path.into(), (name != "folder-gone").then_some(few)));
             What::Folder(path.into())
         }
+        "disk" => {
+            st.cfg.bar.disk_folders = Some([r"C:\Users\Public\Downloads", r"C:\Users\Public\Documents", r"C:\Windows"].map(String::from).to_vec());
+            What::Disk('C')
+        }
+        "disk-empty" => What::Disk('D'),
         "bar-more" => {
             st.cfg.bar.folders = vec![r"C:\Windows".into(), r"C:\Users\Public\Downloads".into()];
             st.cfg.bar.order = vec![Island::Folders, Island::Gpu, Island::Cameras, Island::Status, Island::Pill, Island::Apps];

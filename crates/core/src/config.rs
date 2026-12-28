@@ -210,6 +210,8 @@ pub struct Bar {
     /// Paths of the folders on the bar.
     pub folders: Vec<String>,
     pub folder_names: bool,
+    /// Folders in the panels of the disks. `None` until the first change: then those of the user, such as Downloads.
+    pub disk_folders: Option<Vec<String>>,
     /// Newest first instead of by name.
     pub folders_recent: bool,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
@@ -241,6 +243,15 @@ impl Bar {
         } else if on && !self.order.contains(&Island::Folders) {
             let at = self.order.iter().position(|i| *i == Island::Status).unwrap_or(0);
             self.order.insert(at, Island::Folders);
+        }
+    }
+    /// `usual`: what is there before the first change.
+    pub fn pin_on_disk(&mut self, path: &str, on: bool, usual: &[String]) {
+        let v = self.disk_folders.get_or_insert_with(|| usual.to_vec());
+        if !on {
+            v.retain(|f| !same_folder(f, path));
+        } else if crate::folders::disk(path).is_some() && !v.iter().any(|f| same_folder(f, path)) {
+            v.push(path.to_owned());
         }
     }
     pub fn toggle_tray_pin(&mut self, key: &str) {
@@ -388,6 +399,7 @@ impl Default for Bar {
             cameras: String::new(),
             folders: vec![],
             folder_names: true,
+            disk_folders: None,
             folders_recent: false,
             pins: None,
             hidden_apps: vec![],
@@ -570,6 +582,17 @@ mod tests {
         let copy = p.with_extension("broken.toml");
         assert_eq!(std::fs::read_to_string(&copy).unwrap(), "[look\ntint = 0.5");
         let _ = (std::fs::remove_file(p), std::fs::remove_file(copy));
+    }
+    #[test]
+    fn folders_of_disks_start_with_the_usual_ones() {
+        let usual = [r"C:\Me\Downloads".to_string(), r"D:\Music".to_string()];
+        let mut b = Bar::default();
+        b.pin_on_disk(r"c:\me\downloads\", false, &usual);
+        assert_eq!(b.disk_folders.as_deref(), Some(&[r"D:\Music".to_string()][..]));
+        for p in [r"D:\Films", r"d:\films", r"D:\", r"\\nas\x"] {
+            b.pin_on_disk(p, true, &usual);
+        }
+        assert_eq!(b.disk_folders.unwrap(), [r"D:\Music", r"D:\Films"]);
     }
     #[test]
     fn folders_come_and_go_with_their_island() {

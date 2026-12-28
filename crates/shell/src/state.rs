@@ -6,6 +6,7 @@ use smooth_core::config::{Agents, AppsOn, Config, Island};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Town, Weather};
+use smooth_core::i18n::tr;
 use smooth_core::ics::Event;
 use smooth_core::release::{Release, Version};
 use smooth_core::stash::{Sort, Stash};
@@ -38,6 +39,8 @@ pub enum What {
     Widget(Island),
     /// What is in a folder; `folders::PINNED` for those on the bar.
     Folder(String),
+    /// A disk with the folders pinned to it.
+    Disk(char),
     Weather,
     /// The windows of one app.
     Windows(String),
@@ -160,6 +163,9 @@ pub enum Act {
     StartPin(String, bool),
     PinFolder(String, bool),
     ChooseFolder,
+    PinOnDisk(String, bool),
+    /// Pick a folder of this disk.
+    ChooseOnDisk(char),
     /// Newest first?
     SortFolder(bool),
     Uninstall(String),
@@ -557,6 +563,27 @@ impl State {
         let under = |a: &str| id.strip_prefix(a).is_some_and(|r| r.starts_with('.'));
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
+    }
+    /// Windows shows its own folders in the language of the user, whatever they are called on the disk.
+    pub fn folder_name(&self, path: &str) -> String {
+        match os::files::usual().iter().find(|u| u.0.eq_ignore_ascii_case(path)).map(|u| u.1) {
+            Some("Downloads") => tr("Downloads").into(),
+            Some("Desktop") => tr("Desktop").into(),
+            Some("Documents") => tr("Documents").into(),
+            Some("Pictures") => tr("Pictures").into(),
+            Some("Videos") => tr("Videos").into(),
+            Some("Music") => tr("Music").into(),
+            _ => smooth_core::folders::name(path).into(),
+        }
+    }
+    pub fn disk_folders(&self) -> Vec<String> {
+        self.cfg.bar.disk_folders.clone().unwrap_or_else(|| os::files::usual().iter().map(|u| u.0.clone()).collect())
+    }
+    pub fn disk_name(&self, letter: char) -> String {
+        match self.stats.disks.iter().find(|d| d.letter == letter) {
+            Some(d) if !d.label.is_empty() => format!("{} ({letter}:)", d.label),
+            _ => format!("{} {letter}:", tr("Disk")),
+        }
     }
     /// Is the picture of what is playing higher than wide, as for a film?
     pub fn poster(&self) -> bool {

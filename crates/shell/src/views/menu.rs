@@ -83,13 +83,18 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Folder(path) => {
             let pin = if st.cfg.bar.has_folder(path) { (g::UNPIN, tr("Unpin from the bar"), false) } else { (g::PIN, tr("Pin to the bar"), true) };
-            vec![
+            let mut v = vec![
                 i(g::FOLDER, tr("Open here"), Act::Open(What::Folder(path.clone()))),
                 i(g::WINDOW, tr("Open in Explorer"), Act::Url(path.clone())),
                 i(g::COPY, tr("Copy the path"), Act::Copy(path.clone())),
                 None,
                 i(pin.0, pin.1, Act::PinFolder(path.clone(), pin.2)),
-            ]
+            ];
+            if smooth_core::folders::disk(path).is_some() {
+                let on = st.disk_folders().iter().any(|f| f.eq_ignore_ascii_case(path));
+                v.push(if on { i(g::UNPIN, tr("Unpin from its disk"), Act::PinOnDisk(path.clone(), false)) } else { i(g::PIN, tr("Pin to its disk"), Act::PinOnDisk(path.clone(), true)) });
+            }
+            v
         }
         Menu::File(path) => {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]

@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.5.4
+
+### Nouveau
+
+- L'îlot des disques montre maintenant chaque disque. Un clic sur l'un d'eux ouvre ses dossiers utiles, et de là tout son contenu.
+- Au départ, tu y trouves Téléchargements, Bureau, Documents, Images, Vidéos et Musique, chacun sur le disque où il est. Le « + » en ajoute, un clic droit en retire.
+
 ## 0.5.3
 
 ### Changé
