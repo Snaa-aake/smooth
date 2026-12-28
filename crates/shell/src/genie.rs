@@ -27,7 +27,7 @@ static TIME: AtomicU32 = AtomicU32::new(0);
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BAR: AtomicIsize = AtomicIsize::new(0);
 /// Whoever asks does not wait longer: the program that is being minimised waits as well.
-const PATIENCE: Duration = Duration::from_millis(60);
+const PATIENCE: Duration = Duration::from_millis(160);
 
 enum Job {
     Away(isize, Rect, Arc<AtomicU8>, SyncSender<()>),

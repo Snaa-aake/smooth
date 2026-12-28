@@ -119,7 +119,7 @@ fn main() {
         println!("animations: {:?}", SystemParametersInfoW(SPI_SETCLIENTAREAANIMATION, 0, Some(1 as _), SPIF_SENDCHANGE));
         let mut p = std::process::Command::new(std::env::current_exe().unwrap()).arg("child").spawn().unwrap();
         wait(1500);
-        for stay in [false, true] {
+        for stay in [false] {
             println!("######## stay {stay}");
             let mut s = std::process::Command::new(&first).arg("--try").env("SMOOTH_TEST", "1").envs(stay.then_some(("GENIE_STAY", "1"))).spawn().unwrap();
             wait(9000);
@@ -133,7 +133,12 @@ fn main() {
                 }
                 println!("== round {round}: away");
                 let _ = ShowWindowAsync(c, SW_MINIMIZE);
-                let at = film(c, 900, round == 0);
+                let at = if round == 1 {
+                    wait(1000);
+                    None
+                } else {
+                    film(c, 900, round == 0)
+                };
                 wait(500);
                 let _ = at;
                 let (x, y) = (787, 737);
