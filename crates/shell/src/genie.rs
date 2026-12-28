@@ -368,9 +368,16 @@ impl Show {
                 std::thread::sleep(Duration::from_millis(4));
             }
             // Programs draw themselves anew, and some show white until then.
-            let (place, began) = (wins::seen(f.window), Instant::now());
-            while began.elapsed() < DRAWING && wins::seen(f.window) == place && JOBS.lock().unwrap().is_empty() {
+            let (mut place, began) = (None, Instant::now());
+            while began.elapsed() < DRAWING && JOBS.lock().unwrap().is_empty() {
                 let _ = unsafe { DwmFlush() };
+                // At first it is still finding its place. Later it is somebody who moves it.
+                if began.elapsed() > Duration::from_millis(120) {
+                    let now = wins::seen(f.window);
+                    if *place.get_or_insert(now) != now {
+                        break;
+                    }
+                }
             }
         }
         self.stage.drop(f.cloth);
