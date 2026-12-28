@@ -4,8 +4,8 @@
 //! the moment to lay the cloth over the window and to switch off what Windows would show. If anything is missing, the
 //! answer alone is given, and Windows' own animation goes to the icon.
 use smooth_compose::genie::{Cloth, Stage};
+use smooth_core::Rect;
 use smooth_platform::{util, wins};
-use smooth_shapes::Rect;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicU8, Ordering::SeqCst};
 use std::sync::mpsc::{sync_channel, SyncSender};
