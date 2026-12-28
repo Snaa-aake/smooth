@@ -153,7 +153,7 @@ fn main() {
         wait(12000);
         for way in ["z"] {
             println!("######## way {way}");
-            let mut s = std::process::Command::new(&first).arg("--try").env("SMOOTH_TEST", "1").env("GENIE_WAY", way).spawn().unwrap();
+            let mut s = std::process::Command::new(&first).env("SMOOTH_TEST", "1").env("GENIE_WAY", way).spawn().unwrap();
             wait(8000);
             for k in ["GenieChild", "CabinetWClass", "Chrome_WidgetWin_1"] {
                 let kk = HSTRING::from(k);
@@ -171,6 +171,11 @@ fn main() {
                     continue;
                 }
                 let click = || {
+                    let p = POINT { x, y };
+                    let at = WindowFromPoint(p);
+                    let mut b = [0u16; 64];
+                    let n = GetClassNameW(at, &mut b);
+                    println!("click lands on {at:?} {}", String::from_utf16_lossy(&b[..n as usize]));
                     let _ = SetCursorPos(x, y);
                     wait(300);
                     mouse(MOUSEEVENTF_LEFTDOWN);
