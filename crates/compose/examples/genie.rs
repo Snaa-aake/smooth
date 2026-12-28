@@ -192,6 +192,7 @@ fn main() {
                     let t = windows::Win32::System::SystemInformation::GetTickCount64();
                     shots.push((t, IsIconic(h).as_bool(), grab()));
                 }
+                println!("after 1.6 s iconic {} front {}", IsIconic(h).as_bool(), GetForegroundWindow() == h);
                 let _ = SetCursorPos(20, 20);
                 let mut r = RECT::default();
                 let _ = windows::Win32::Graphics::Dwm::DwmGetWindowAttribute(h, windows::Win32::Graphics::Dwm::DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, 16);

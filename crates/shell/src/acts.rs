@@ -476,6 +476,7 @@ impl App {
     /// A click on an app: start it, bring it forward, put it away, or go to its next window.
     fn app(&mut self, id: &str, monitor: isize) {
         let w = self.windows_of(id, monitor);
+        eprintln!("G app {id} windows {w:?} active {} mins {:?}", self.st.active, self.st.wins.iter().map(|x| (x.hwnd, x.minimized)).collect::<Vec<_>>());
         let front = w.iter().position(|h| *h == self.st.active);
         let away = front.is_some_and(|i| self.st.wins.iter().any(|x| x.hwnd == w[i] && x.minimized));
         let Some(first) = w.first().copied() else {

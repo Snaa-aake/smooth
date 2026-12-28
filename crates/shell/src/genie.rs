@@ -223,6 +223,13 @@ struct Show {
 }
 impl Show {
     fn begin(&mut self, j: Job) {
+        eprintln!(
+            "G job {}",
+            match &j {
+                Job::Away(h, _) => format!("away {h}"),
+                Job::Back(h, _) => format!("back {h}"),
+            }
+        );
         match j {
             Job::Away(h, nest) => {
                 self.finish();
@@ -362,7 +369,9 @@ impl Show {
             let _ = self.stage.hold(&f.cloth, f.place);
             let _ = unsafe { DwmFlush() };
             theirs(f.window, false);
+            eprintln!("G brings {}", f.window);
             wins::activate(f.window);
+            eprintln!("G brought, iconic {}", wins::iconic(f.window));
             // The real one is there before its picture goes.
             let began = Instant::now();
             while wins::iconic(f.window) && began.elapsed() < Duration::from_millis(400) {

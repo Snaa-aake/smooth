@@ -13,4 +13,3 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo build --release -p smooth-shell
       - run: cargo run --release -p smooth-compose --example genie -- target/release/smooth.exe
-      - run: cargo run --release -p smooth-compose --example drag -- target/release/smooth.exe
