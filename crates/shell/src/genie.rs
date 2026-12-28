@@ -79,6 +79,26 @@ pub fn asked(l: isize) -> isize {
     let h = unsafe { (*q).window };
     let Some(nest) = NESTS.lock().unwrap().get(&h).copied() else { return 0 };
     unsafe { (*q).to = [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
+    let way = std::env::var("GENIE_WAY").unwrap_or_default();
+    if way == "a" {
+        let t = Instant::now();
+        let ok = wins::iconic(h) && theirs(h, false);
+        eprintln!("G only off {ok} {:?}", t.elapsed());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(900));
+            theirs(h, true);
+        });
+        return 1;
+    }
+    if way == "c" && wins::iconic(h) {
+        if let Some(p) = PLACES.lock().unwrap().get(&h) {
+            let (x, y) = (nest.cx().clamp(p.x, p.right()), nest.cy().clamp(p.y, p.bottom()));
+            unsafe { (*q).to = [x, y, x + 1.0, y + 1.0].map(|v| v as i16) };
+        }
+    }
+    if way == "d" {
+        theirs(h, false);
+    }
     // Coming back is up to `back`; here it is Windows that shows it.
     if wins::iconic(h) {
         let (tx, rx) = sync_channel(1);

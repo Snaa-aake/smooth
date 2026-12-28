@@ -89,7 +89,7 @@ fn film(c: HWND, ms: u64, pictures: bool) -> Option<(i32, i32)> {
     let mut last = -1000.0;
     for s in &all {
         println!("{:>6.0} ms iconic {} pixels {} middle {:?}", s.at, s.iconic, s.n, s.mid);
-        if pictures && s.n > 0 && s.at - last > 70.0 && s.at < 700.0 {
+        if pictures && s.n > 0 && s.at - last > 20.0 && s.at < 700.0 {
             last = s.at;
             for r in &s.rows {
                 println!("   |{r}|");
@@ -119,14 +119,14 @@ fn main() {
         println!("animations: {:?}", SystemParametersInfoW(SPI_SETCLIENTAREAANIMATION, 0, Some(1 as _), SPIF_SENDCHANGE));
         let mut p = std::process::Command::new(std::env::current_exe().unwrap()).arg("child").spawn().unwrap();
         wait(1500);
-        for stay in [false] {
+        for stay in ["a", "c", "d"] {
             println!("######## stay {stay}");
-            let mut s = std::process::Command::new(&first).arg("--try").env("SMOOTH_TEST", "1").envs(stay.then_some(("GENIE_STAY", "1"))).spawn().unwrap();
+            let mut s = std::process::Command::new(&first).arg("--try").env("SMOOTH_TEST", "1").env("GENIE_WAY", stay).spawn().unwrap();
             wait(9000);
             let c = FindWindowW(w!("GenieChild"), None).unwrap();
             println!("genie window: {:?}  smooth ended: {:?}", FindWindowW(w!("SmoothGenie"), None), s.try_wait());
             shot(c, Instant::now()).rows.iter().for_each(|r| println!("   |{r}|"));
-            for round in 0..3 {
+            for round in [0, 2] {
                 if round == 2 {
                     let _ = ShowWindow(c, SW_MAXIMIZE);
                     wait(1200);
@@ -145,7 +145,7 @@ fn main() {
                     wait(1000);
                     None
                 } else {
-                    film(c, 900, round == 0)
+                    film(c, 900, true)
                 };
                 wait(500);
                 let _ = at;
@@ -156,7 +156,7 @@ fn main() {
                 for f in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
                     SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: f, ..Default::default() } } }], size_of::<INPUT>() as i32);
                 }
-                film(c, 1100, round == 0);
+                wait(1100);
                 wait(600);
                 println!("back: iconic {} front {}", IsIconic(c).as_bool(), GetForegroundWindow() == c);
                 let _ = SetCursorPos(20, 20);
