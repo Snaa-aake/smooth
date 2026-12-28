@@ -1,5 +1,4 @@
 //! Civil dates. Times are "local seconds": seconds since 1970-01-01 on the user's own clock.
-use crate::i18n;
 use serde::{Deserialize, Serialize};
 
 pub const DAY: i64 = 86_400;
@@ -111,8 +110,7 @@ pub fn span(secs: i64) -> String {
     }
     let m = (secs.max(0) + 30) / 60;
     if m >= 1440 {
-        let day = if i18n::language() == i18n::Language::French { "j" } else { "d" };
-        format!("{}{day} {}h", m / 1440, m / 60 % 24)
+        format!("{}d {}h", m / 1440, m / 60 % 24)
     } else if m >= 60 {
         format!("{}h {}m", m / 60, m % 60)
     } else {

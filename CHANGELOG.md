@@ -3,11 +3,29 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
-## 0.5.6
+## 0.6.0
+
+### Nouveau
+
+- Tout ce que Smooth 0.6.0, l'app d'origine, a apporté. Le plus visible :
+- Un îlot « Afficher le bureau » : un clic cache les fenêtres, un autre les ramène. À activer dans Réglages → Barre → Îlots.
+- Win et Alt+Tab peuvent ouvrir Smooth dans les jeux en plein écran.
+- Win+N ouvre les notifications, Win+Ctrl+V le volume de chaque appli, Ctrl+Échap ouvre Démarrer.
+- Le presse-papiers a un bouton pour tout effacer sauf ce que tu gardes.
+- Les limites de Claude peuvent venir de l'app Claude, sans Claude Code.
+- Un clic sur la pochette ou le titre ouvre le lecteur.
+- Alt+Tab montre une image des fenêtres réduites.
+- Tes propres rendez-vous ont aussi leur compte à rebours dans la pilule.
 
 ### Corrigé
 
 - Une fenêtre qui ressort de son icône ne fait plus de flash blanc en arrivant.
+- Le menu Démarrer de Windows ne s'ouvre plus en même temps que celui de Smooth, et Démarrer ne s'ouvre que si Win est pressé seul.
+- La barre de Windows se cache aussi quand Smooth démarre avant elle.
+- La barre reste là tant que le menu d'une icône en arrière-plan est ouvert.
+- Le Wi-Fi WPA3 et les anciens réseaux WPA fonctionnent.
+- Les notifications de Windows refont leur son.
+- Les codes de connexion des notifications ne sont plus écrits sur le disque.
 
 ## 0.5.5
 

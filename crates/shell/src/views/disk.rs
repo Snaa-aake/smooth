@@ -37,7 +37,7 @@ pub fn draw(ui: &mut Ui, letter: char) {
         let mut q = r.inset(14.0, 11.0);
         let t = q.cut_top(18.0);
         let used = d.total.saturating_sub(d.free);
-        ui.right(&format!("{} {}", bytes(d.free), tr("free")), t, 12.5, 600, c.text);
+        ui.right(&tr("{} free").replace("{}", &bytes(d.free)), t, 12.5, 600, c.text);
         ui.text(&format!("{} {} {}", bytes(used), tr("used of"), bytes(d.total)), t, 12.0, 400, c.dim);
         let v = used as f32 / d.total.max(1) as f32;
         let b = rect(q.x, q.bottom() - 7.0, q.w, 7.0);
