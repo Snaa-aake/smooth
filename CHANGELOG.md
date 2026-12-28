@@ -10,6 +10,7 @@ those who use Smooth: what they will notice, in plain words.
 - Réduire une fenêtre ne fait plus apparaître un flash de cette fenêtre avant qu'elle parte dans son icône.
 - L'icône de l'explorateur réduit et rouvre le dossier déjà ouvert, au lieu d'en ouvrir un nouveau à chaque clic.
 - Plus de trait fin à droite du bouton Démarrer.
+- Les apps derrière les « ⋯ » se glissent aussi : pour changer leur ordre, ou pour les amener sur la barre.
 
 ## 0.5.4
 

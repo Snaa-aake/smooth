@@ -38,6 +38,8 @@ pub enum Grab {
     Text(Field, Slot),
     /// An app being moved along the bar.
     App(String, isize),
+    /// One of those without a place on the bar, on its way there or to another place among them.
+    Rest(String, isize, Slot),
     Island(Island),
     /// A window hanging on the pointer by its picture.
     Window,
@@ -133,6 +135,13 @@ impl App {
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, x);
                     }
+                    (slot, Some(key)) if far > APP_DRAG && !self.st.cfg.bar.locked && matches!(self.panel(), Some(What::Widget(Island::Apps))) => {
+                        let (slot, place) = (*slot, *place);
+                        self.hide_tip();
+                        self.feel(n, slot, place, None);
+                        self.grab = Grab::Rest(key, h, slot);
+                        self.drag_rest(n, x, y);
+                    }
                     (Slot::Bar(i), None) if far > ISLAND_DRAG && !self.st.cfg.bar.locked && *i != Island::Pill && self.shown.panel.is_none() => {
                         let i = *i;
                         let place = *place;
@@ -167,6 +176,7 @@ impl App {
                 self.place_caret(n, slot, f, x, true);
             }
             Grab::App(..) => self.drag_app(n, x),
+            Grab::Rest(..) => self.drag_rest(n, x, y),
             Grab::Island(i) => {
                 let i = *i;
                 self.drag_island(n, i, x);
@@ -466,6 +476,7 @@ impl App {
             }
             Grab::Slide(s, ..) => self.slide_end(&s),
             Grab::App(id, _) => self.drop_app(n, &id),
+            Grab::Rest(id, ..) => self.drop_rest(n, &id),
             Grab::Island(..) => {
                 self.shown.held = None;
                 self.dirty |= topic::VIEW;
@@ -492,6 +503,11 @@ impl App {
             Grab::App(id, win) => {
                 if let Some(n) = self.index(win) {
                     self.drop_app(n, &id);
+                }
+            }
+            Grab::Rest(id, win, _) => {
+                if let Some(n) = self.index(win) {
+                    self.drop_rest(n, &id);
                 }
             }
             Grab::Island(..) => {
@@ -571,6 +587,39 @@ impl App {
                 self.windows();
             }
         }
+    }
+    /// It hangs on the pointer and takes the place that is under it, among the others or on the bar.
+    fn drag_rest(&mut self, n: usize, x: f32, y: f32) {
+        let Grab::Rest(id, _, slot) = &self.grab else { return };
+        let (id, slot) = (id.clone(), *slot);
+        if let Some(b) = self.st.icon(self.st.cfg.bar.icons.get(&id).unwrap_or(&id)) {
+            let (motion, at) = (self.motion, self.last);
+            for s in &mut self.screens {
+                let _ = s.hold(motion, &b, (40.0, 40.0), at, 0.0);
+            }
+        }
+        let places = |slot: Slot| -> Vec<(String, Rect)> {
+            let Some(s) = self.screens[n].surface(slot) else { return vec![] };
+            s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, p.r.offset(s.rect.x, s.rect.y)))).collect()
+        };
+        let bar = self.screens[n].island(Island::Apps).filter(|r| slot != Slot::Bar(Island::Apps) && r.inset(0.0, -8.0).contains(x, y));
+        let to = match bar {
+            Some(_) => places(Slot::Bar(Island::Apps)).into_iter().min_by(|a, b| (a.1.cx() - x).abs().total_cmp(&(b.1.cx() - x).abs())),
+            None => places(slot).into_iter().find(|p| p.1.contains(x, y)),
+        };
+        let Some((to, _)) = to.filter(|t| t.0 != id) else { return };
+        let place = |k: &str| self.st.order.iter().position(|o| o == k);
+        if let (Some(a), Some(b)) = (place(&id), place(&to)) {
+            move_item(&mut self.st.order, a, b);
+            self.windows();
+        }
+    }
+    fn drop_rest(&mut self, n: usize, id: &str) {
+        let motion = self.motion;
+        for s in &mut self.screens {
+            s.let_go(motion, true);
+        }
+        self.drop_app(n, id);
     }
     fn drop_app(&mut self, n: usize, _id: &str) {
         let _ = self.screens[n].with(&self.st, self.motion, Slot::Bar(Island::Apps), |_, s| s.page.held = None);
