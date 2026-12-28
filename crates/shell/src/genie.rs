@@ -1,15 +1,15 @@
 //! Windows go into their icon on the bar, and come out of it again.
 //!
 //! Windows asks the shell where a window goes when it is minimised (`HSHELL_GETMINRECT`), and waits for the answer. That is
-//! the moment to lay the cloth over the window and to switch off what Windows would show. If anything is missing, the
-//! answer alone is given, and Windows' own animation goes to the icon.
+//! the moment to lay the cloth over the window. If anything is missing, the place of the icon is the answer, and Windows' own
+//! animation goes there.
 use smooth_compose::genie::{Cloth, Stage};
 use smooth_core::Rect;
 use smooth_platform::{util, wins};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicU8, Ordering::SeqCst};
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering::SeqCst};
 use std::sync::mpsc::{sync_channel, SyncSender};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -26,16 +26,15 @@ static TIME: AtomicU32 = AtomicU32::new(0);
 /// The window everything is drawn in, and the bar, which stays above it.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BAR: AtomicIsize = AtomicIsize::new(0);
-/// Whoever asks does not wait longer: the program that is being minimised waits as well.
-const PATIENCE: Duration = Duration::from_millis(60);
+/// Whoever asks does not wait longer. Windows itself gives up after about a tenth of a second.
+const PATIENCE: Duration = Duration::from_millis(90);
+/// Windows cannot be kept from moving the window by now, but it can be sent so far away that it is gone at once, under the cloth.
+const FAR: [i16; 4] = [-32000, -32000, -31999, -31999];
 
 enum Job {
-    Away(isize, Rect, Arc<AtomicU8>, SyncSender<()>),
+    Away(isize, Rect, SyncSender<bool>),
     Back(isize, Rect),
 }
-const ASKED: u8 = 0;
-const TAKEN: u8 = 1;
-const REFUSED: u8 = 2;
 
 /// `time` is zero when it is not wanted.
 pub fn set_up(time: Duration, bar: isize) {
@@ -81,17 +80,14 @@ pub fn asked(l: isize) -> isize {
     let q = l as *mut Question;
     let h = unsafe { (*q).window };
     let Some(nest) = NESTS.lock().unwrap().get(&h).copied() else { return 0 };
-    unsafe { (*q).to = [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
     // Coming back is up to `back`; here it is Windows that shows it.
-    if wins::iconic(h) {
-        let state = Arc::new(AtomicU8::new(ASKED));
+    let ours = wins::iconic(h) && {
         let (tx, rx) = sync_channel(1);
-        if send(Job::Away(h, nest, state.clone(), tx)) {
-            let _ = rx.recv_timeout(PATIENCE);
-            // Too late now: Windows shows it its own way.
-            let _ = state.compare_exchange(ASKED, REFUSED, SeqCst, SeqCst);
-        }
-    }
+        // Late is no matter: until we answer, the window stays where it is.
+        send(Job::Away(h, nest, tx)) && rx.recv_timeout(PATIENCE).unwrap_or(true)
+    };
+    let to = if ours { FAR } else { [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
+    unsafe { (*q).to = to };
     1
 }
 /// Bring a minimised window back out of its icon. `false`: somebody else has to.
@@ -173,23 +169,14 @@ struct Show {
 impl Show {
     fn begin(&mut self, j: Job) {
         match j {
-            Job::Away(h, nest, state, tx) => {
+            Job::Away(h, nest, tx) => {
                 // Many at once, as with "show desktop", are too much of it.
                 let busy = self.flight.as_ref().is_some_and(|f| f.window != h && f.began.elapsed() < Duration::from_millis(50));
                 if !busy {
                     self.finish();
-                    if let Some(f) = self.lay(h, nest, false) {
-                        let ours = theirs(h, false);
-                        if ours && state.compare_exchange(ASKED, TAKEN, SeqCst, SeqCst).is_ok() {
-                            self.flight = Some(f);
-                        } else {
-                            theirs(h, true);
-                            self.stage.drop(f.cloth);
-                            self.hide();
-                        }
-                    }
+                    self.flight = self.lay(h, nest, false);
                 }
-                let _ = tx.send(());
+                let _ = tx.send(!busy && self.flight.is_some());
             }
             Job::Back(h, nest) => {
                 // Halfway into the icon it turns around.

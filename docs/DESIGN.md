@@ -73,9 +73,10 @@ and is wrong now and then: the compositor skips a value it believes to be there 
 For the same reason a spring from a value to the same value is not started at all.
 
 A window that is minimised is drawn into its icon by `compose/genie.rs`: 36 strips, each a live picture of the window that shows through a clip and is
-bent into a trapezium. Measured: a minimised window keeps its last picture, and `DWMWA_TRANSITIONS_FORCEDISABLED` also works on windows of other programs,
-even as late as in the answer to `HSHELL_GETMINRECT`, whose rectangle is four 16-bit numbers. When the message arrives the window is minimised already, so
-its place has to be remembered.
+bent into a trapezium. Measured: a minimised window keeps its
+last picture. When `HSHELL_GETMINRECT` arrives (its rectangle is four 16-bit numbers) the window is minimised already, so its place has to be remembered.
+It is too late to switch Windows' own animation off then, so it is sent far off the screen, under the cloth. On the way back
+`DWMWA_TRANSITIONS_FORCEDISABLED` works, on windows of other programs as well.
 
 If Windows is set to show no animations, values jump and only short fades remain.
 
