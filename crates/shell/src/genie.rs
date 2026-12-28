@@ -59,6 +59,7 @@ pub fn on() -> bool {
     TIME.load(SeqCst) > 0
 }
 pub fn nests(all: HashMap<isize, Rect>) {
+    let _ = std::fs::write(std::env::temp_dir().join("nests.txt"), all.iter().map(|(h, r)| format!("{h} {} {}\n", r.cx() as i32, r.cy() as i32)).collect::<String>());
     *NESTS.lock().unwrap() = all;
 }
 /// Remember where these windows are: a minimised one no longer knows.

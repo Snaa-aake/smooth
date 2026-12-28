@@ -470,6 +470,17 @@ impl App {
             }
         }
         crate::genie::nests(all);
+        let mut t = String::new();
+        for s in &self.screens {
+            for (slot, name) in [(Slot::Bar(Island::Apps), "bar"), (Slot::Pop, "pop")] {
+                let Some(f) = s.surface(slot) else { continue };
+                for p in &f.page.out.spots {
+                    let r = p.r.offset(f.rect.x, f.rect.y);
+                    t += &format!("{name}|{}|{}|{}\n", p.label, (r.cx() * s.scale) as i32, (r.cy() * s.scale) as i32);
+                }
+            }
+        }
+        let _ = std::fs::write(std::env::temp_dir().join("spots.txt"), t);
     }
     fn refresh(&mut self, dirty: u32) {
         let mut failed = false;
