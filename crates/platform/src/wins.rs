@@ -169,9 +169,6 @@ pub fn pid(h: HWND) -> u32 {
     unsafe { GetWindowThreadProcessId(h, Some(&mut p)) };
     p
 }
-pub fn exists(h: isize) -> bool {
-    unsafe { IsWindow(Some(hwnd(h))).as_bool() }
-}
 pub fn activate(h: isize) {
     unsafe {
         let w = hwnd(h);
