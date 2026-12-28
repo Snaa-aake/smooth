@@ -138,6 +138,9 @@ dependencies = [
 [[package]]
 name = "smooth-motion"
 version = "0.5.4"
+dependencies = [
+ "smooth-shapes",
+]
 
 [[package]]
 name = "smooth-platform"
