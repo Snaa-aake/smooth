@@ -119,14 +119,14 @@ fn main() {
         println!("animations: {:?}", SystemParametersInfoW(SPI_SETCLIENTAREAANIMATION, 0, Some(1 as _), SPIF_SENDCHANGE));
         let mut p = std::process::Command::new(std::env::current_exe().unwrap()).arg("child").spawn().unwrap();
         wait(1500);
-        for stay in ["e", "f"] {
+        for stay in ["z"] {
             println!("######## stay {stay}");
             let mut s = std::process::Command::new(&first).arg("--try").env("SMOOTH_TEST", "1").env("GENIE_WAY", stay).spawn().unwrap();
             wait(9000);
             let c = FindWindowW(w!("GenieChild"), None).unwrap();
             println!("genie window: {:?}  smooth ended: {:?}", FindWindowW(w!("SmoothGenie"), None), s.try_wait());
             shot(c, Instant::now()).rows.iter().for_each(|r| println!("   |{r}|"));
-            for round in [0, 2] {
+            for round in [0, 1, 2] {
                 if round == 2 {
                     let _ = ShowWindow(c, SW_MAXIMIZE);
                     wait(1200);

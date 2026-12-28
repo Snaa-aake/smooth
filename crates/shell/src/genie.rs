@@ -1,8 +1,8 @@
 //! Windows go into their icon on the bar, and come out of it again.
 //!
 //! Windows asks the shell where a window goes when it is minimised (`HSHELL_GETMINRECT`), and waits for the answer. That is
-//! the moment to lay the cloth over the window and to switch off what Windows would show. If anything is missing, the
-//! answer alone is given, and Windows' own animation goes to the icon.
+//! the moment to lay the cloth over the window. If anything is missing, the place of the icon is the answer, and Windows' own
+//! animation goes there.
 use smooth_compose::genie::{Cloth, Stage};
 use smooth_core::Rect;
 use smooth_platform::{util, wins};
@@ -26,11 +26,13 @@ static TIME: AtomicU32 = AtomicU32::new(0);
 /// The window everything is drawn in, and the bar, which stays above it.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BAR: AtomicIsize = AtomicIsize::new(0);
-/// Whoever asks does not wait longer. Windows itself gives up after a tenth of a second.
+/// Whoever asks does not wait longer. Windows itself gives up after about a tenth of a second.
 const PATIENCE: Duration = Duration::from_millis(90);
+/// Windows cannot be kept from moving the window by now, but it can be sent so far away that it is gone at once, under the cloth.
+const FAR: [i16; 4] = [-32000, -32000, -31999, -31999];
 
 enum Job {
-    Away(isize, Rect, SyncSender<()>),
+    Away(isize, Rect, SyncSender<bool>),
     Back(isize, Rect),
 }
 
@@ -78,38 +80,14 @@ pub fn asked(l: isize) -> isize {
     let q = l as *mut Question;
     let h = unsafe { (*q).window };
     let Some(nest) = NESTS.lock().unwrap().get(&h).copied() else { return 0 };
-    unsafe { (*q).to = [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
-    let way = std::env::var("GENIE_WAY").unwrap_or_default();
-    if way == "a" {
-        let t = Instant::now();
-        let ok = wins::iconic(h) && theirs(h, false);
-        eprintln!("G only off {ok} {:?}", t.elapsed());
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(900));
-            theirs(h, true);
-        });
-        return 1;
-    }
-    if way == "c" && wins::iconic(h) {
-        if let Some(p) = PLACES.lock().unwrap().get(&h) {
-            let (x, y) = (nest.cx().clamp(p.x, p.right()), nest.cy().clamp(p.y, p.bottom()));
-            unsafe { (*q).to = [x, y, x + 1.0, y + 1.0].map(|v| v as i16) };
-        }
-    }
-    if (way == "e" || way == "f") && wins::iconic(h) {
-        let (x, y) = if way == "e" { (nest.x, -32000.0) } else { (-32000.0, -32000.0) };
-        unsafe { (*q).to = [x, y, x + 1.0, y + 1.0].map(|v| v as i16) };
-    }
-    if way == "d" {
-        theirs(h, false);
-    }
     // Coming back is up to `back`; here it is Windows that shows it.
-    if wins::iconic(h) {
+    let ours = wins::iconic(h) && {
         let (tx, rx) = sync_channel(1);
-        if send(Job::Away(h, nest, tx)) {
-            let _ = rx.recv_timeout(PATIENCE);
-        }
-    }
+        // Late is no matter: until we answer, the window stays where it is.
+        send(Job::Away(h, nest, tx)) && rx.recv_timeout(PATIENCE).unwrap_or(true)
+    };
+    let to = if ours { FAR } else { [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
+    unsafe { (*q).to = to };
     1
 }
 /// Bring a minimised window back out of its icon. `false`: somebody else has to.
@@ -162,9 +140,6 @@ fn run() -> Result<()> {
         let stage = Stage::new(win.0 as isize)?;
         WINDOW.store(win.0 as isize, SeqCst);
         let mut show = Show { win, stage, corner: (0.0, 0.0), flight: None };
-        let at = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m));
-        let how = if std::env::var_os("GENIE_STAY").is_some() { SWP_SHOWWINDOW } else { Default::default() };
-        let _ = SetWindowPos(win, Some(HWND_TOPMOST), at[0], at[1], at[2], at[3], SWP_NOACTIVATE | how);
         let mut m = MSG::default();
         loop {
             if show.flight.is_none() {
@@ -197,16 +172,11 @@ impl Show {
             Job::Away(h, nest, tx) => {
                 // Many at once, as with "show desktop", are too much of it.
                 let busy = self.flight.as_ref().is_some_and(|f| f.window != h && f.began.elapsed() < Duration::from_millis(50));
-                // First of all: the cloth may take longer than Windows waits.
-                if !busy && theirs(h, false) {
+                if !busy {
                     self.finish();
-                    theirs(h, false);
                     self.flight = self.lay(h, nest, false);
-                    if self.flight.is_none() {
-                        theirs(h, true);
-                    }
                 }
-                let _ = tx.send(());
+                let _ = tx.send(!busy && self.flight.is_some());
             }
             Job::Back(h, nest) => {
                 // Halfway into the icon it turns around.
@@ -225,18 +195,14 @@ impl Show {
     /// The cloth on top of the window, or in the icon.
     fn lay(&mut self, h: isize, nest: Rect, back: bool) -> Option<Flight> {
         unsafe {
-            let t2 = Instant::now();
             let at = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m));
             self.corner = (at[0] as f32, at[1] as f32);
             let below = HWND(BAR.load(SeqCst) as _);
             let after = if IsWindow(Some(below)).as_bool() { below } else { HWND_TOPMOST };
             let _ = SetWindowPos(self.win, Some(after), at[0], at[1], at[2], at[3], SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            eprintln!("G shown in {:?}", t2.elapsed());
         }
         let t = if back { 1.0 } else { 0.0 };
-        let t1 = Instant::now();
         let made = self.stage.take(h).and_then(|cloth| {
-            eprintln!("G taken in {:?}", t1.elapsed());
             let known = PLACES.lock().unwrap().get(&h).copied();
             let place = known.filter(|p| (p.w - cloth.size.0).abs() < 3.0 && (p.h - cloth.size.1).abs() < 3.0).or_else(|| wins::home(h, cloth.size));
             let Some(place) = place else {
@@ -249,7 +215,6 @@ impl Show {
             let _ = self.stage.pose(&f.cloth, f.place, f.nest, t);
             Some(f)
         });
-        eprintln!("G take and pose {:?} made {}", t1.elapsed(), made.is_some());
         if made.is_none() {
             self.hide();
         }
@@ -263,7 +228,6 @@ impl Show {
         f.last = now;
         f.t = (f.t + if f.back { -by } else { by }).clamp(0.0, 1.0);
         let _ = self.stage.pose(&f.cloth, f.place, f.nest, f.t);
-        eprintln!("G t {:.2} posed in {:?}", f.t, now.elapsed());
         let there = f.t == if f.back { 0.0 } else { 1.0 };
         // Waits for the next picture of the screen.
         if unsafe { DwmFlush() }.is_err() {
@@ -280,7 +244,6 @@ impl Show {
             let _ = self.stage.pose(&f.cloth, f.place, f.nest, 0.0);
             theirs(f.window, false);
             wins::activate(f.window);
-            eprintln!("G asked back");
             // The real one is there before its picture goes.
             let began = Instant::now();
             while wins::iconic(f.window) && began.elapsed() < Duration::from_millis(400) {
@@ -296,9 +259,6 @@ impl Show {
     }
     /// Nothing may lie over everything while there is nothing to see: games would notice.
     fn hide(&self) {
-        if std::env::var_os("GENIE_STAY").is_some() {
-            return;
-        }
         unsafe {
             let _ = ShowWindow(self.win, SW_HIDE);
         }
