@@ -24,6 +24,13 @@ pub struct At {
     pub y: f32,
 }
 
+/// Forward, and out of its icon if it was put away.
+fn bring(h: isize) {
+    if !crate::genie::back(h) {
+        wins::activate(h);
+    }
+}
+
 impl App {
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
@@ -156,7 +163,7 @@ impl App {
             }
             Act::Window(h) => {
                 self.close(false);
-                wins::activate(h);
+                bring(h);
             }
             Act::CloseWindow(h) => {
                 wins::close(h);
@@ -456,6 +463,7 @@ impl App {
             Some(i) if w.len() == 1 => {
                 self.close(false);
                 self.poke(id, Poke::Dip);
+                crate::genie::look(std::iter::once(w[i]));
                 wins::minimize(w[i]);
             }
             Some(_) => {
@@ -467,7 +475,7 @@ impl App {
             None => {
                 self.close(false);
                 self.poke(id, Poke::Hop(STEP));
-                wins::activate(first);
+                bring(first);
             }
         }
     }
@@ -480,7 +488,7 @@ impl App {
         };
         self.close(false);
         self.poke(id, Poke::Hop(STEP));
-        wins::activate(w);
+        bring(w);
     }
     fn launch(&mut self, id: String, admin: bool) {
         self.expect();

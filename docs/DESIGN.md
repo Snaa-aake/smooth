@@ -72,6 +72,11 @@ To put a moving value somewhere *at once*, start an animation of a millisecond (
 and is wrong now and then: the compositor skips a value it believes to be there already, and does not know where an animation has left it.
 For the same reason a spring from a value to the same value is not started at all.
 
+A window that is minimised is drawn into its icon by `compose/genie.rs`: 36 strips, each a live picture of the window that shows through a clip and is
+bent into a trapezium. Measured: a minimised window keeps its last picture, and `DWMWA_TRANSITIONS_FORCEDISABLED` also works on windows of other programs,
+even as late as in the answer to `HSHELL_GETMINRECT`, whose rectangle is four 16-bit numbers. When the message arrives the window is minimised already, so
+its place has to be remembered.
+
 If Windows is set to show no animations, values jump and only short fades remain.
 
 ## Painting

@@ -211,6 +211,10 @@ impl Motion {
             self.time(520.0)
         }
     }
+    /// A window going into its icon.
+    pub fn genie(&self) -> Duration {
+        self.time(430.0)
+    }
     /// Light spreading from a click.
     pub fn bloom(&self) -> Duration {
         self.time(420.0)

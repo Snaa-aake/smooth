@@ -546,3 +546,5 @@ Unpin from its disk = Détacher de son disque
 Lock the bar = Verrouiller la barre
 Unlock the bar = Déverrouiller la barre
 Islands and app icons stay where they are = Les îlots et les icônes d'applis ne bougent plus
+Genie effect = Effet génie
+Windows slip into their icon on the bar, and out of it again = Les fenêtres glissent dans leur icône sur la barre, et en ressortent

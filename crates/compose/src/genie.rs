@@ -18,7 +18,7 @@ pub struct Stage {
     _target: IDCompositionTarget,
 }
 pub struct Cloth {
-    size: (f32, f32),
+    pub size: (f32, f32),
     strips: Vec<(isize, IDCompositionVisual2, IDCompositionMatrixTransform3D)>,
 }
 

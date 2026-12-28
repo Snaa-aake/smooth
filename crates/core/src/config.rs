@@ -180,6 +180,8 @@ pub struct Look {
     pub font: String,
     pub style: MotionStyle,
     pub speed: MotionSpeed,
+    /// Windows are drawn into their icon and out of it.
+    pub genie: bool,
     pub marquee: bool,
     pub album_colour: bool,
 }
@@ -375,6 +377,7 @@ impl Default for Look {
             font: String::new(),
             style: MotionStyle::Springy,
             speed: MotionSpeed::Normal,
+            genie: true,
             marquee: true,
             album_colour: true,
         }

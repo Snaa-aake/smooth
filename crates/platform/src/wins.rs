@@ -169,9 +169,6 @@ pub fn pid(h: HWND) -> u32 {
     unsafe { GetWindowThreadProcessId(h, Some(&mut p)) };
     p
 }
-pub fn exists(h: isize) -> bool {
-    unsafe { IsWindow(Some(hwnd(h))).as_bool() }
-}
 pub fn activate(h: isize) {
     unsafe {
         let w = hwnd(h);
@@ -290,6 +287,33 @@ pub fn move_to(h: isize, l: &Landing) -> bool {
 }
 fn id_of(m: HMONITOR) -> isize {
     m.0 as isize
+}
+pub fn iconic(h: isize) -> bool {
+    unsafe { IsIconic(hwnd(h)).as_bool() }
+}
+pub fn exists(h: isize) -> bool {
+    unsafe { IsWindow(Some(hwnd(h))).as_bool() }
+}
+/// What can be seen of a window, on the desktop. `None` while it is minimised.
+pub fn seen(h: isize) -> Option<Rect> {
+    let mut r = RECT::default();
+    unsafe { (!iconic(h) && DwmGetWindowAttribute(hwnd(h), DWMWA_EXTENDED_FRAME_BOUNDS, &mut r as *mut _ as _, size_of::<RECT>() as u32).is_ok()).then(|| from(r)) }
+}
+/// Where a minimised window of this size will come back, as far as Windows says.
+pub fn home(h: isize, (w, t): (f32, f32)) -> Option<Rect> {
+    unsafe {
+        let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        GetWindowPlacement(hwnd(h), &mut p).ok()?;
+        let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetMonitorInfoW(MonitorFromRect(&p.rcNormalPosition, MONITOR_DEFAULTTONEAREST), &mut m).ok().ok()?;
+        let work = from(m.rcWork);
+        if p.flags.contains(WPF_RESTORETOMAXIMIZED) {
+            return Some(rect(work.x, work.y, w, t));
+        }
+        // These numbers count from the part of the screen that is free. The edges to grab it by are not seen.
+        let r = from(p.rcNormalPosition).offset(work.x - m.rcMonitor.left as f32, work.y - m.rcMonitor.top as f32);
+        Some(rect(r.x + (r.w - w) / 2.0, r.y, w, t))
+    }
 }
 pub fn minimize(h: isize) {
     unsafe {
