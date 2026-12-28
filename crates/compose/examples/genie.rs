@@ -10,7 +10,7 @@ use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-thread_local! { static LOG: RefCell<Vec<(Instant, String)>> = const { RefCell::new(vec![]) }; static HOOK: RefCell<u32> = const { RefCell::new(0) }; }
+thread_local! { static LOG: RefCell<Vec<(Instant, String)>> = const { RefCell::new(vec![]) }; static OFF: RefCell<bool> = const { RefCell::new(false) }; static HOOK: RefCell<u32> = const { RefCell::new(0) }; }
 fn log(s: String) { LOG.with_borrow_mut(|l| l.push((Instant::now(), s))) }
 
 unsafe extern "system" fn child(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -36,7 +36,13 @@ unsafe extern "system" fn host(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             if w.0 & 0x7fff == 5 {
                 let p = l.0 as *mut u8;
                 let raw: Vec<u8> = (0..24).map(|i| *p.add(i)).collect();
-                log(format!("GETMINRECT raw {raw:?}"));
+                let src = HWND(isize::from_le_bytes(raw[..8].try_into().unwrap()) as _);
+                let (mut b, mut g) = (RECT::default(), RECT::default());
+                let _ = DwmGetWindowAttribute(src, DWMWA_EXTENDED_FRAME_BOUNDS, &mut b as *mut _ as _, 16);
+                let _ = GetWindowRect(src, &mut g);
+                let v = BOOL(1);
+                let off = if IsIconic(src).as_bool() || OFF.with_borrow(|o| !*o) { None } else { Some(DwmSetWindowAttribute(src, DWMWA_TRANSITIONS_FORCEDISABLED, &v as *const _ as _, 4)) };
+                log(format!("GETMINRECT iconic {} bounds {b:?} rect {g:?} off {off:?}", IsIconic(src).as_bool()));
                 let rc = p.add(8) as *mut i16;
                 for (i, v) in [900i16, 700, 940, 740].into_iter().enumerate() { *rc.add(i) = v; }
                 return LRESULT(1);
@@ -94,61 +100,69 @@ fn main() {
         HOOK.with_borrow_mut(|h| *h = RegisterWindowMessageW(w!("SHELLHOOK")));
         SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, None, Some(event), 0, 0, WINEVENT_OUTOFCONTEXT);
         println!("child there: top {} bottom {}", pixel(300, 180), pixel(300, 350));
-        for (name, off, pre) in [("animated", false, false), ("animated, picture before", false, true), ("no transition, picture before", true, true), ("no transition, picture after", true, false)] {
-            println!("== {name}");
-            let v = BOOL(off as i32);
-            println!("  attribute: {:?}", DwmSetWindowAttribute(c, DWMWA_TRANSITIONS_FORCEDISABLED, &v as *const _ as _, 4));
-            let whole = |s: SIZE| RECT { left: 0, top: 0, right: s.cx, bottom: s.cy };
-            let mut id = None;
-            if pre {
-                let i = DwmRegisterThumbnail(o, c).unwrap();
-                println!("  size before {:?}", DwmQueryThumbnailSourceSize(i));
-                id = Some(i);
-            }
-            pump(200);
+        let set = |on: bool| { let v = BOOL(on as i32); let _ = DwmSetWindowAttribute(c, DWMWA_TRANSITIONS_FORCEDISABLED, &v as *const _ as _, 4); };
+        for off in [false, true, true] {
+            println!("== switched off in the message: {off}");
+            set(false);
+            OFF.with_borrow_mut(|o| *o = off);
+            pump(300);
             let t0 = Instant::now();
             let _ = ShowWindowAsync(c, SW_MINIMIZE);
-            for i in 0..14 {
-                pump(20);
-                log(format!("home {} way {} way {} icon {}", pixel(300, 180), pixel(600, 420), pixel(800, 620), pixel(920, 710)));
-                let _ = i;
-            }
-            pump(400);
+            for _ in 0..8 { pump(5); log(format!("home {} way {}", pixel(300, 180), pixel(600, 420))); }
             flush(t0);
-            println!("  iconic {}", IsIconic(c).as_bool());
-            if id.is_none() { id = DwmRegisterThumbnail(o, c).ok(); }
-            if let Some(i) = id {
-                let s = DwmQueryThumbnailSourceSize(i).unwrap_or_default();
-                println!("  size after {s:?}, shown {:?}", thumb(o, c, whole(s), RECT { left: 600, top: 100, right: 1000, bottom: 400 }, Some(i)).is_ok());
-                pump(150);
-                println!("  picture: top {} bottom {}", pixel(800, 180), pixel(800, 350));
-                // One thin strip of it, elsewhere.
-                let r = thumb(o, c, RECT { left: 0, top: 200, right: s.cx, bottom: 210 }, RECT { left: 500, top: 500, right: 700, bottom: 520 }, None);
-                pump(100);
-                println!("  strip {:?}: {}", r.is_ok(), pixel(600, 510));
-                if let Ok(r) = r { let _ = DwmUnregisterThumbnail(r); }
-                let many: Vec<isize> = (0..48).filter_map(|_| DwmRegisterThumbnail(o, c).ok()).collect();
-                let t = Instant::now();
-                for k in 0..60 { for (n, i) in many.iter().enumerate() { let n = n as i32; let _ = thumb(o, c, RECT { left: 0, top: n * 6, right: s.cx, bottom: n * 6 + 6 }, RECT { left: 500 + k, top: 500 + n * 3, right: 700 - k, bottom: 503 + n * 3 }, Some(*i)); } }
-                println!("  a frame of {} strips: {:.2} ms", many.len(), t.elapsed().as_secs_f64() * 1e3 / 60.0);
-                for i in many { let _ = DwmUnregisterThumbnail(i); }
-                let _ = DwmUnregisterThumbnail(i);
-            }
-            let t0 = Instant::now();
+            pump(600);
+            set(false);
             let _ = ShowWindowAsync(c, SW_RESTORE);
-            for _ in 0..12 { pump(20); log(format!("home {} way {}", pixel(300, 180), pixel(600, 420))); }
-            flush(t0);
-            pump(300);
+            pump(900);
+            flush(Instant::now());
         }
-        println!("== closing, picture before");
-        let i = DwmRegisterThumbnail(o, c).unwrap();
-        let s = DwmQueryThumbnailSourceSize(i).unwrap_or_default();
-        let _ = PostMessageW(Some(c), WM_CLOSE, WPARAM(0), LPARAM(0));
-        pump(60);
-        println!("  gone {}", !IsWindow(Some(c)).as_bool());
-        println!("  shown {:?}", thumb(o, c, RECT { left: 0, top: 0, right: s.cx, bottom: s.cy }, RECT { left: 600, top: 100, right: 1000, bottom: 400 }, Some(i)));
-        pump(150);
-        println!("  picture: top {} bottom {}", pixel(800, 180), pixel(800, 350));
+        println!("== the cloth");
+        let stage = smooth_compose::genie::Stage::new(o.0 as isize).unwrap();
+        let mut b = RECT::default();
+        let _ = DwmGetWindowAttribute(c, DWMWA_EXTENDED_FRAME_BOUNDS, &mut b as *mut _ as _, 16);
+        let win = smooth_shapes::rect(b.left as f32, b.top as f32, (b.right - b.left) as f32, (b.bottom - b.top) as f32);
+        let icon = smooth_shapes::rect(700.0, 690.0, 24.0, 24.0);
+        set(true);
+        let _ = ShowWindow(c, SW_MINIMIZE);
+        // A plain ground, to see where the picture ends.
+        let ground = window(w!("GenieGround"), Some(host), WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, WS_POPUP, (0, 0, 1024, 768));
+        let dc = GetDC(Some(ground)); FillRect(dc, &RECT { left: 0, top: 0, right: 1024, bottom: 768 }, CreateSolidBrush(COLORREF(0x00ff00))); ReleaseDC(Some(ground), dc);
+        let _ = SetWindowPos(o, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        pump(300);
+        let t = Instant::now();
+        let cloth = stage.take(c.0 as isize);
+        println!("  taken {} in {:.1} ms", cloth.is_some(), t.elapsed().as_secs_f64() * 1e3);
+        if let Some(cloth) = &cloth {
+            for t in [0.0f32, 0.2, 0.4, 0.6, 0.8, 0.95] {
+                stage.pose(cloth, win, icon, t).unwrap();
+                pump(150);
+                let sc = GetDC(None); let mem = CreateCompatibleDC(Some(sc)); let bm = CreateCompatibleBitmap(sc, 1024, 768); let old = SelectObject(mem, bm.into());
+                let _ = BitBlt(mem, 0, 0, 1024, 768, Some(sc), 0, 0, SRCCOPY);
+                let mut bi = BITMAPINFO::default(); bi.bmiHeader = BITMAPINFOHEADER { biSize: 40, biWidth: 1024, biHeight: -768, biPlanes: 1, biBitCount: 32, ..Default::default() };
+                let mut px = vec![0u32; 1024 * 768];
+                GetDIBits(mem, bm, 0, 768, Some(px.as_mut_ptr() as _), &mut bi, DIB_RGB_COLORS);
+                SelectObject(mem, old); let _ = DeleteObject(bm.into()); let _ = DeleteDC(mem); ReleaseDC(None, sc);
+                let lines: Vec<_> = (0..=400).map(|k| smooth_motion::genie::line(win, icon, t, k as f32 / 400.0)).collect();
+                let (mut worst, mut holes, mut rows, mut missing) = (0i32, 0, 0, 0);
+                for y in 0..768i32 {
+                    let at = lines.iter().min_by(|a, b| (a.2 - y as f32 - 0.5).abs().total_cmp(&(b.2 - y as f32 - 0.5).abs())).unwrap();
+                    let inside = lines[0].2 + 2.0 < y as f32 && (y as f32) < lines[400].2 - 2.0;
+                    let row = &px[(y * 1024) as usize..((y + 1) * 1024) as usize];
+                    let green = |p: &u32| *p & 0xffffff == 0x00ff00;
+                    let (l, r) = (row.iter().position(|p| !green(p)), row.iter().rposition(|p| !green(p)));
+                    if !inside { continue; }
+                    rows += 1;
+                    let (Some(l), Some(r)) = (l, r) else { missing += 1; continue };
+                    holes += row[l..=r].iter().filter(|p| green(p)).count();
+                    worst = worst.max((l as i32 - at.0.round() as i32).abs()).max((r as i32 + 1 - at.1.round() as i32).abs());
+                }
+                println!("  t {t}: rows {rows} missing {missing} holes {holes} worst edge {worst} px");
+                for y in (90..740).step_by(26) { println!("    {}", (0..64).map(|x| match px[y * 1024 + x * 16] & 0xffffff { 0x00ff00 => '.', p if p >> 16 > 128 && p & 255 < 128 => 'R', p if p & 255 > 128 && p >> 16 < 128 => 'B', _ => '#' }).collect::<String>()); }
+            }
+            let t = Instant::now();
+            for i in 0..120 { stage.pose(cloth, win, icon, i as f32 / 120.0).unwrap(); }
+            println!("  a frame: {:.2} ms", t.elapsed().as_secs_f64() * 1e3 / 120.0);
+        }
         let _ = p.kill();
     }
 }

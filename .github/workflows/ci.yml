@@ -11,4 +11,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo run --release -p smooth-platform --example genie
+      - run: cargo run --release -p smooth-compose --example genie
