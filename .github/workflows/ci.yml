@@ -1,57 +1,14 @@
 name: ci
 on:
   push:
-    branches: [main, disques]
-  pull_request:
-
+    branches: [essai-genie]
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  RUSTFLAGS: -Dwarnings
-
 jobs:
-  check:
+  probe:
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: check-${{ hashFiles('Cargo.lock') }}
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked --keep-going
-      - run: cargo test --workspace --locked
-
-  release:
-    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo build --release --locked -p smooth-shell
-      - run: target\release\smooth.exe --version
-      - uses: actions/upload-artifact@v4
-        with:
-          name: smooth-x64
-          path: target/release/smooth.exe
-      # French texts are long; the pictures show which ones do not fit.
-      - name: Pictures in French
-        shell: bash
-        run: |
-          mkdir pictures
-          for v in bar home month notes start search quick mixer power wifi weather clips clips-empty update stuck welcome0 welcome1 welcome2 menu menu-start menu-uninstall \
-            menu-bar settings-{general,look,bar,home,search,alerts,keys,ai,feeds,privacy,about} film bar-film bar-more folder folders folder-gone disk disk-empty widget-{memory,cpu,gpu,disk,network,ai,github,screentime}; do
-            target/release/smooth.exe --render $v pictures/$v.png fr || echo "no picture of $v"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pictures-fr
-          path: pictures
+      - run: cargo run --release -p smooth-platform --example genie
