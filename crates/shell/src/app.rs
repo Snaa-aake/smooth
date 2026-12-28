@@ -588,6 +588,7 @@ impl App {
             Tick::Stats => {
                 let widget = match self.shown.panel.as_ref().map(|p| &p.what) {
                     Some(What::Widget(i)) => Some(*i),
+                    Some(What::Disk(_)) => Some(Island::Disk),
                     _ => None,
                 };
                 let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
