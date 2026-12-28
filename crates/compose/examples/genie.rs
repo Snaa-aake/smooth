@@ -132,7 +132,15 @@ fn main() {
                     wait(1200);
                 }
                 println!("== round {round}: away");
-                let _ = ShowWindowAsync(c, SW_MINIMIZE);
+                if round == 1 {
+                    let _ = SetCursorPos(787, 737);
+                    wait(500);
+                    for f in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+                        SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: f, ..Default::default() } } }], size_of::<INPUT>() as i32);
+                    }
+                } else {
+                    let _ = ShowWindowAsync(c, SW_MINIMIZE);
+                }
                 let at = if round == 1 {
                     wait(1000);
                     None

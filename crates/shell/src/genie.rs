@@ -7,9 +7,9 @@ use smooth_compose::genie::{Cloth, Stage};
 use smooth_core::Rect;
 use smooth_platform::{util, wins};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicU8, Ordering::SeqCst};
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering::SeqCst};
 use std::sync::mpsc::{sync_channel, SyncSender};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -26,16 +26,13 @@ static TIME: AtomicU32 = AtomicU32::new(0);
 /// The window everything is drawn in, and the bar, which stays above it.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BAR: AtomicIsize = AtomicIsize::new(0);
-/// Whoever asks does not wait longer: the program that is being minimised waits as well.
-const PATIENCE: Duration = Duration::from_millis(160);
+/// Whoever asks does not wait longer. Windows itself gives up after a tenth of a second.
+const PATIENCE: Duration = Duration::from_millis(90);
 
 enum Job {
-    Away(isize, Rect, Arc<AtomicU8>, SyncSender<()>),
+    Away(isize, Rect, SyncSender<()>),
     Back(isize, Rect),
 }
-const ASKED: u8 = 0;
-const TAKEN: u8 = 1;
-const REFUSED: u8 = 2;
 
 /// `time` is zero when it is not wanted.
 pub fn set_up(time: Duration, bar: isize) {
@@ -84,12 +81,9 @@ pub fn asked(l: isize) -> isize {
     unsafe { (*q).to = [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
     // Coming back is up to `back`; here it is Windows that shows it.
     if wins::iconic(h) {
-        let state = Arc::new(AtomicU8::new(ASKED));
         let (tx, rx) = sync_channel(1);
-        if send(Job::Away(h, nest, state.clone(), tx)) {
+        if send(Job::Away(h, nest, tx)) {
             let _ = rx.recv_timeout(PATIENCE);
-            // Too late now: Windows shows it its own way.
-            let _ = state.compare_exchange(ASKED, REFUSED, SeqCst, SeqCst);
         }
     }
     1
@@ -176,24 +170,16 @@ struct Show {
 impl Show {
     fn begin(&mut self, j: Job) {
         match j {
-            Job::Away(h, nest, state, tx) => {
+            Job::Away(h, nest, tx) => {
                 // Many at once, as with "show desktop", are too much of it.
-                eprintln!("G away {h:x} nest {nest:?}");
-                let t0 = Instant::now();
                 let busy = self.flight.as_ref().is_some_and(|f| f.window != h && f.began.elapsed() < Duration::from_millis(50));
-                if !busy {
+                // First of all: the cloth may take longer than Windows waits.
+                if !busy && theirs(h, false) {
                     self.finish();
-                    if let Some(f) = self.lay(h, nest, false) {
-                        eprintln!("G laid after {:?} at {:?} busy {busy}", t0.elapsed(), f.place);
-                        let ours = theirs(h, false);
-                        eprintln!("G ours {ours} state {} after {:?}", state.load(SeqCst), t0.elapsed());
-                        if ours && state.compare_exchange(ASKED, TAKEN, SeqCst, SeqCst).is_ok() {
-                            self.flight = Some(f);
-                        } else {
-                            theirs(h, true);
-                            self.stage.drop(f.cloth);
-                            self.hide();
-                        }
+                    theirs(h, false);
+                    self.flight = self.lay(h, nest, false);
+                    if self.flight.is_none() {
+                        theirs(h, true);
                     }
                 }
                 let _ = tx.send(());
