@@ -29,6 +29,8 @@ static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BAR: AtomicIsize = AtomicIsize::new(0);
 /// How long the cloth lies there for a window that does not go.
 const PATIENCE: Duration = Duration::from_millis(400);
+/// How long a window that came back stays under its picture.
+const DRAWING: Duration = Duration::from_millis(280);
 
 enum Job {
     Away(isize, Rect),
@@ -297,7 +299,7 @@ impl Show {
     /// The cloth for a window, not shown yet.
     fn cut(&mut self, h: isize, nest: Rect, back: bool) -> Option<Flight> {
         self.corner = unsafe { (GetSystemMetrics(SM_XVIRTUALSCREEN) as f32, GetSystemMetrics(SM_YVIRTUALSCREEN) as f32) };
-        let cloth = self.stage.take(h)?;
+        let cloth = self.stage.take(h, back)?;
         let place = wins::seen(h).or_else(|| {
             let known = PLACES.lock().unwrap().get(&h).copied();
             known.filter(|p| (p.w - cloth.size.0).abs() < 3.0 && (p.h - cloth.size.1).abs() < 3.0).or_else(|| wins::home(h, cloth.size))
@@ -356,6 +358,8 @@ impl Show {
         let Some(f) = self.flight.take() else { return };
         if f.back {
             let _ = self.stage.pose(&f.cloth, f.place, f.nest, 0.0);
+            let _ = self.stage.hold(&f.cloth, f.place);
+            let _ = unsafe { DwmFlush() };
             theirs(f.window, false);
             wins::activate(f.window);
             // The real one is there before its picture goes.
@@ -363,7 +367,9 @@ impl Show {
             while wins::iconic(f.window) && began.elapsed() < Duration::from_millis(400) {
                 std::thread::sleep(Duration::from_millis(4));
             }
-            for _ in 0..3 {
+            // Programs draw themselves anew, and some show white until then.
+            let (place, began) = (wins::seen(f.window), Instant::now());
+            while began.elapsed() < DRAWING && wins::seen(f.window) == place && JOBS.lock().unwrap().is_empty() {
                 let _ = unsafe { DwmFlush() };
             }
         }

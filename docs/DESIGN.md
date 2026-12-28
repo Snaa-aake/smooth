@@ -77,6 +77,7 @@ bent into a trapezium. Measured: a minimised window keeps its
 last picture. When `HSHELL_GETMINRECT` arrives (its rectangle is four 16-bit numbers) the window is minimised already, so its place has to be remembered.
 It is too late to switch Windows' own animation off then. `DWMWA_TRANSITIONS_FORCEDISABLED` works before, on windows of other programs as well, so it is
 set when the pointer is on the button that minimises, or an icon was clicked. Sending Windows' picture far off the screen instead shows as a flash.
+A window that comes back is white for a moment, and so are all live pictures of it. So a frozen one (`0x100000` in the flags) covers it until it is drawn.
 
 If Windows is set to show no animations, values jump and only short fades remain.
 

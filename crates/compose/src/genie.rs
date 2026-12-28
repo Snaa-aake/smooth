@@ -10,6 +10,8 @@ use windows_numerics::Matrix4x4;
 
 /// Each is a trapezium, so there is no need for many of them.
 const STRIPS: usize = 36;
+/// Keep the picture as it is, whatever the window does. In no documentation.
+const FREEZE: u32 = 0x10_0000;
 
 pub struct Stage {
     win: HWND,
@@ -19,6 +21,8 @@ pub struct Stage {
 }
 pub struct Cloth {
     pub size: (f32, f32),
+    /// One more in one piece, which does not change any more.
+    still: Option<(isize, IDCompositionVisual2)>,
     strips: Vec<(isize, IDCompositionVisual2, IDCompositionMatrixTransform3D)>,
 }
 
@@ -34,17 +38,17 @@ impl Stage {
             Ok(Stage { win, dev, host, _target })
         }
     }
-    /// Take the picture of a window. Nothing is on show before the first `pose`.
-    pub fn take(&self, source: isize) -> Option<Cloth> {
-        let mut c = Cloth { size: (0.0, 0.0), strips: vec![] };
-        let all = self.cut(source, &mut c);
+    /// Take the picture of a window. Nothing is on show before the first `pose`. `back`: `hold` will be needed.
+    pub fn take(&self, source: isize, back: bool) -> Option<Cloth> {
+        let mut c = Cloth { size: (0.0, 0.0), still: None, strips: vec![] };
+        let all = self.cut(source, back, &mut c);
         if all.is_none() {
             self.drop(c);
             return None;
         }
         Some(c)
     }
-    fn cut(&self, source: isize, c: &mut Cloth) -> Option<()> {
+    fn cut(&self, source: isize, back: bool, c: &mut Cloth) -> Option<()> {
         let source = HWND(source as _);
         unsafe {
             let plain = DwmRegisterThumbnail(self.win, source).ok()?;
@@ -64,6 +68,17 @@ impl Stage {
                 ..Default::default()
             };
             let f = shared()?;
+            if back {
+                // Each one that is frozen takes as long as a picture of the screen, so there is only one.
+                let q = DWM_THUMBNAIL_PROPERTIES { dwFlags: p.dwFlags | FREEZE, ..p };
+                let (mut v, mut id) = (std::ptr::null_mut(), 0isize);
+                if f(self.win, source, 2, &q, self.dev.as_raw(), &mut v, &mut id).is_ok() && !v.is_null() {
+                    c.still = IUnknown::from_raw(v).cast().ok().map(|v| (id, v));
+                    if c.still.is_none() {
+                        let _ = DwmUnregisterThumbnail(id);
+                    }
+                }
+            }
             for i in 0..STRIPS {
                 let (mut v, mut id) = (std::ptr::null_mut(), 0isize);
                 f(self.win, source, 2, &p, self.dev.as_raw(), &mut v, &mut id).ok().ok()?;
@@ -116,8 +131,26 @@ impl Stage {
             self.dev.Commit()
         }
     }
+    /// It lies in its place, and from now on it is a picture only. A window that comes back is empty at first, and the
+    /// strips would show that.
+    pub fn hold(&self, c: &Cloth, win: Rect) -> Result<()> {
+        let Some((_, v)) = &c.still else { return Ok(()) };
+        unsafe {
+            v.SetOffsetX2(win.x)?;
+            v.SetOffsetY2(win.y)?;
+            for (_, page, _) in &c.strips {
+                let _ = self.host.RemoveVisual(page);
+            }
+            self.host.AddVisual(v, false, None)?;
+            self.dev.Commit()
+        }
+    }
     pub fn drop(&self, c: Cloth) {
         unsafe {
+            if let Some((id, v)) = &c.still {
+                let _ = self.host.RemoveVisual(v);
+                let _ = DwmUnregisterThumbnail(*id);
+            }
             for (id, page, _) in &c.strips {
                 let _ = self.host.RemoveVisual(page);
                 let _ = DwmUnregisterThumbnail(*id);
