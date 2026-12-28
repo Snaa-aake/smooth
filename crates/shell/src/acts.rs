@@ -463,8 +463,9 @@ impl App {
             Some(i) if w.len() == 1 => {
                 self.close(false);
                 self.poke(id, Poke::Dip);
-                crate::genie::look(std::iter::once(w[i]));
-                wins::minimize(w[i]);
+                if !crate::genie::away(w[i]) {
+                    wins::minimize(w[i]);
+                }
             }
             Some(_) => {
                 self.close(false);

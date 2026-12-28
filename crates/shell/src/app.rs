@@ -1318,7 +1318,12 @@ impl App {
         let st = &mut self.st;
         let apps: Vec<(&str, &str)> = st.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
         let mut owner = HashMap::new();
+        let folders = smooth_core::tasks::folders_pin(st.pins(), &st.shortcuts).cloned();
         for w in &list {
+            if let Some(f) = folders.as_ref().filter(|_| w.is_folder()) {
+                owner.insert(w.hwnd, f.clone());
+                continue;
+            }
             let own = smooth_core::tasks::own_shortcut(&w.aumid, &st.shortcuts, &apps).map(str::to_string);
             let app = || smooth_core::tasks::match_app(&w.aumid, &w.exe, &apps).map(|i| st.apps[i].id.clone());
             let id = own.or_else(app).unwrap_or_else(|| {

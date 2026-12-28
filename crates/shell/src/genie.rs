@@ -1,20 +1,21 @@
 //! Windows go into their icon on the bar, and come out of it again.
 //!
-//! Windows asks the shell where a window goes when it is minimised (`HSHELL_GETMINRECT`), and waits for the answer. That is
-//! the moment to lay the cloth over the window. If anything is missing, the place of the icon is the answer, and Windows' own
-//! animation goes there.
+//! What Windows would show has to be off before a window is minimised; once it asks where to (`HSHELL_GETMINRECT`) that is too
+//! late. So the cloth is prepared when the pointer is on the button that minimises, and laid over the window when it is pressed.
+//! A click on an icon of the bar does all of it at once. For any other way, the place of the icon is the answer, and
+//! Windows' own animation goes there.
 use smooth_compose::genie::{Cloth, Stage};
 use smooth_core::Rect;
 use smooth_platform::{util, wins};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering::SeqCst};
-use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::System::LibraryLoader::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// The icons of the windows, and where the windows were when they were last looked at. In pixels of the desktop.
@@ -26,13 +27,11 @@ static TIME: AtomicU32 = AtomicU32::new(0);
 /// The window everything is drawn in, and the bar, which stays above it.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static BAR: AtomicIsize = AtomicIsize::new(0);
-/// Whoever asks does not wait longer. Windows itself gives up after about a tenth of a second.
-const PATIENCE: Duration = Duration::from_millis(90);
-/// Windows cannot be kept from moving the window by now, but it can be sent so far away that it is gone at once, under the cloth.
-const FAR: [i16; 4] = [-32000, -32000, -31999, -31999];
+/// How long the cloth lies there for a window that does not go.
+const PATIENCE: Duration = Duration::from_millis(400);
 
 enum Job {
-    Away(isize, Rect, SyncSender<bool>),
+    Away(isize, Rect),
     Back(isize, Rect),
 }
 
@@ -40,7 +39,13 @@ enum Job {
 pub fn set_up(time: Duration, bar: isize) {
     BAR.store(bar, SeqCst);
     let ms = time.as_millis() as u32;
-    if TIME.swap(ms, SeqCst) == 0 && ms > 0 && WINDOW.load(SeqCst) == 0 {
+    if TIME.swap(ms, SeqCst) == 0 && ms > 0 {
+        let w = WINDOW.load(SeqCst);
+        if w != 0 {
+            // It sleeps while it is not wanted.
+            let _ = unsafe { PostMessageW(Some(HWND(w as _)), WM_APP, WPARAM(0), LPARAM(0)) };
+            return;
+        }
         util::thread("genie", || {
             if let Err(e) = run() {
                 eprintln!("no genie: {e}");
@@ -80,15 +85,13 @@ pub fn asked(l: isize) -> isize {
     let q = l as *mut Question;
     let h = unsafe { (*q).window };
     let Some(nest) = NESTS.lock().unwrap().get(&h).copied() else { return 0 };
-    // Coming back is up to `back`; here it is Windows that shows it.
-    let ours = wins::iconic(h) && {
-        let (tx, rx) = sync_channel(1);
-        // Late is no matter: until we answer, the window stays where it is.
-        send(Job::Away(h, nest, tx)) && rx.recv_timeout(PATIENCE).unwrap_or(true)
-    };
-    let to = if ours { FAR } else { [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
-    unsafe { (*q).to = to };
+    unsafe { (*q).to = [nest.x, nest.y, nest.right(), nest.bottom()].map(|v| v as i16) };
     1
+}
+/// Minimise a window into its icon. `false`: somebody else has to.
+pub fn away(h: isize) -> bool {
+    let nest = NESTS.lock().unwrap().get(&h).copied();
+    on() && !wins::iconic(h) && nest.is_some_and(|n| send(Job::Away(h, n)))
 }
 /// Bring a minimised window back out of its icon. `false`: somebody else has to.
 pub fn back(h: isize) -> bool {
@@ -112,7 +115,8 @@ struct Flight {
     /// 0 in its place, 1 in the icon.
     t: f32,
     back: bool,
-    began: Instant,
+    /// It lies still until the window is gone, but not longer than this.
+    still: Option<Instant>,
     last: Instant,
 }
 
@@ -129,6 +133,32 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     }
 }
 
+/// The window whose button for minimising is under the pointer.
+fn aimed(p: POINT) -> Option<isize> {
+    unsafe {
+        let at = WindowFromPoint(p);
+        let root = GetAncestor(at, GA_ROOT);
+        let h = root.0 as isize;
+        if !NESTS.lock().unwrap().contains_key(&h) {
+            return None;
+        }
+        let r = wins::seen(h)?;
+        // Asking makes the other program work, so only where such a button can be.
+        if p.y as f32 > r.y + 80.0 || (p.x as f32) < r.right() - 420.0 {
+            return None;
+        }
+        let place = LPARAM(((p.y as u16 as u32) << 16 | p.x as u16 as u32) as i32 as isize);
+        let says = |w: HWND| {
+            let mut v = 0usize;
+            SendMessageTimeoutW(w, WM_NCHITTEST, WPARAM(0), place, SMTO_ABORTIFHUNG, 30, Some(&mut v)).0 != 0 && v == HTMINBUTTON as usize
+        };
+        (says(root) || at != root && says(at)).then_some(h)
+    }
+}
+fn pressed() -> bool {
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 }
+}
+
 fn run() -> Result<()> {
     unsafe {
         let class = w!("SmoothGenie");
@@ -139,14 +169,19 @@ fn run() -> Result<()> {
         let _ = SetLayeredWindowAttributes(win, COLORREF(0), 255, LWA_ALPHA);
         let stage = Stage::new(win.0 as isize)?;
         WINDOW.store(win.0 as isize, SeqCst);
-        let mut show = Show { win, stage, corner: (0.0, 0.0), flight: None };
+        let mut show = Show { win, stage, corner: (0.0, 0.0), flight: None, ready: None, pointer: POINT::default() };
         let mut m = MSG::default();
         loop {
             if show.flight.is_none() {
-                if !GetMessageW(&mut m, None, 0, 0).as_bool() {
-                    return Ok(());
-                }
-                DispatchMessageW(&m);
+                // On the button it matters to be quick. Nobody gets there and presses it within the longer time.
+                let time = if show.ready.is_some() {
+                    8
+                } else if on() {
+                    60
+                } else {
+                    u32::MAX
+                };
+                MsgWaitForMultipleObjects(None, false, time, QS_ALLINPUT);
             }
             while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
                 DispatchMessageW(&m);
@@ -154,6 +189,7 @@ fn run() -> Result<()> {
             for j in std::mem::take(&mut *JOBS.lock().unwrap()) {
                 show.begin(j);
             }
+            show.watch();
             show.step();
         }
     }
@@ -165,18 +201,29 @@ struct Show {
     /// Of the whole desktop.
     corner: (f32, f32),
     flight: Option<Flight>,
+    /// For the window whose button is under the pointer. Not shown yet.
+    ready: Option<Flight>,
+    pointer: POINT,
 }
 impl Show {
     fn begin(&mut self, j: Job) {
         match j {
-            Job::Away(h, nest, tx) => {
-                // Many at once, as with "show desktop", are too much of it.
-                let busy = self.flight.as_ref().is_some_and(|f| f.window != h && f.began.elapsed() < Duration::from_millis(50));
-                if !busy {
-                    self.finish();
-                    self.flight = self.lay(h, nest, false);
+            Job::Away(h, nest) => {
+                self.finish();
+                self.unready();
+                if theirs(h, false) {
+                    if let Some(mut f) = self.cut(h, nest, false) {
+                        f.still = Some(Instant::now() + PATIENCE);
+                        self.show(f);
+                        // It has to be seen before what is below goes.
+                        for _ in 0..2 {
+                            let _ = unsafe { DwmFlush() };
+                        }
+                    } else {
+                        theirs(h, true);
+                    }
                 }
-                let _ = tx.send(!busy && self.flight.is_some());
+                wins::minimize(h);
             }
             Job::Back(h, nest) => {
                 // Halfway into the icon it turns around.
@@ -185,50 +232,104 @@ impl Show {
                     return;
                 }
                 self.finish();
-                self.flight = self.lay(h, nest, true);
-                if self.flight.is_none() {
-                    wins::activate(h);
+                self.unready();
+                match self.cut(h, nest, true) {
+                    Some(f) => self.show(f),
+                    None => wins::activate(h),
                 }
             }
         }
     }
-    /// The cloth on top of the window, or in the icon.
-    fn lay(&mut self, h: isize, nest: Rect, back: bool) -> Option<Flight> {
+    /// Is the pointer about to minimise something?
+    fn watch(&mut self) {
+        if self.flight.is_some() || !on() {
+            return self.unready();
+        }
+        let mut p = POINT::default();
+        let moved = unsafe { GetCursorPos(&mut p) }.is_ok() && p != self.pointer;
+        if let Some(h) = self.ready.as_ref().map(|f| f.window) {
+            let gone = wins::iconic(h);
+            if gone || pressed() {
+                let Some(mut f) = self.ready.take() else { return };
+                if let Some(r) = wins::seen(h) {
+                    f.place = r.offset(-self.corner.0, -self.corner.1);
+                }
+                f.still = (!gone).then(|| Instant::now() + PATIENCE);
+                return self.show(f);
+            }
+        }
+        if !moved {
+            return;
+        }
+        self.pointer = p;
+        let h = if pressed() { None } else { aimed(p) };
+        if h == self.ready.as_ref().map(|f| f.window) {
+            return;
+        }
+        self.unready();
+        if let Some(h) = h {
+            let nest = NESTS.lock().unwrap().get(&h).copied();
+            self.ready = nest.filter(|_| theirs(h, false)).and_then(|n| self.cut(h, n, false));
+            if self.ready.is_none() {
+                theirs(h, true);
+            }
+        }
+    }
+    fn unready(&mut self) {
+        if let Some(f) = self.ready.take() {
+            self.stage.drop(f.cloth);
+            theirs(f.window, true);
+        }
+    }
+    /// The cloth for a window, not shown yet.
+    fn cut(&mut self, h: isize, nest: Rect, back: bool) -> Option<Flight> {
+        self.corner = unsafe { (GetSystemMetrics(SM_XVIRTUALSCREEN) as f32, GetSystemMetrics(SM_YVIRTUALSCREEN) as f32) };
+        let cloth = self.stage.take(h)?;
+        let place = wins::seen(h).or_else(|| {
+            let known = PLACES.lock().unwrap().get(&h).copied();
+            known.filter(|p| (p.w - cloth.size.0).abs() < 3.0 && (p.h - cloth.size.1).abs() < 3.0).or_else(|| wins::home(h, cloth.size))
+        });
+        let Some(place) = place else {
+            self.stage.drop(cloth);
+            return None;
+        };
+        let (x, y) = self.corner;
+        Some(Flight { window: h, cloth, place: place.offset(-x, -y), nest: nest.offset(-x, -y), t: if back { 1.0 } else { 0.0 }, back, still: None, last: Instant::now() })
+    }
+    /// On top of the window, or in the icon.
+    fn show(&mut self, mut f: Flight) {
+        let _ = self.stage.pose(&f.cloth, f.place, f.nest, f.t);
         unsafe {
-            let at = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m));
-            self.corner = (at[0] as f32, at[1] as f32);
             let below = HWND(BAR.load(SeqCst) as _);
             let after = if IsWindow(Some(below)).as_bool() { below } else { HWND_TOPMOST };
-            let _ = SetWindowPos(self.win, Some(after), at[0], at[1], at[2], at[3], SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            let (w, h) = (GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
+            let _ = SetWindowPos(self.win, Some(after), self.corner.0 as i32, self.corner.1 as i32, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
-        let t = if back { 1.0 } else { 0.0 };
-        let made = self.stage.take(h).and_then(|cloth| {
-            let known = PLACES.lock().unwrap().get(&h).copied();
-            let place = known.filter(|p| (p.w - cloth.size.0).abs() < 3.0 && (p.h - cloth.size.1).abs() < 3.0).or_else(|| wins::home(h, cloth.size));
-            let Some(place) = place else {
-                self.stage.drop(cloth);
-                return None;
-            };
-            let now = Instant::now();
-            let (x, y) = self.corner;
-            let f = Flight { window: h, cloth, place: place.offset(-x, -y), nest: nest.offset(-x, -y), t, back, began: now, last: now };
-            let _ = self.stage.pose(&f.cloth, f.place, f.nest, t);
-            Some(f)
-        });
-        if made.is_none() {
-            self.hide();
-        }
-        made
+        f.last = Instant::now();
+        self.flight = Some(f);
     }
     fn step(&mut self) {
         let Some(f) = &mut self.flight else { return };
         let now = Instant::now();
-        // A pause of the computer is no reason to jump.
-        let by = (now - f.last).as_secs_f32().min(0.05) * 1000.0 / TIME.load(SeqCst).max(1) as f32;
-        f.last = now;
-        f.t = (f.t + if f.back { -by } else { by }).clamp(0.0, 1.0);
-        let _ = self.stage.pose(&f.cloth, f.place, f.nest, f.t);
-        let there = f.t == if f.back { 0.0 } else { 1.0 };
+        let gone = wins::iconic(f.window);
+        if let Some(until) = f.still {
+            if gone {
+                f.still = None;
+            } else if pressed() && wins::exists(f.window) {
+                // As long as the button is held, nothing is decided.
+                f.still = Some(until.max(now + PATIENCE));
+            } else if now > until || !wins::exists(f.window) {
+                return self.finish();
+            }
+            f.last = now;
+        } else {
+            // A pause of the computer is no reason to jump.
+            let by = (now - f.last).as_secs_f32().min(0.05) * 1000.0 / TIME.load(SeqCst).max(1) as f32;
+            f.last = now;
+            f.t = (f.t + if f.back { -by } else { by }).clamp(0.0, 1.0);
+            let _ = self.stage.pose(&f.cloth, f.place, f.nest, f.t);
+        }
+        let there = f.still.is_none() && (f.t == if f.back { 0.0 } else { 1.0 } || !gone);
         // Waits for the next picture of the screen.
         if unsafe { DwmFlush() }.is_err() {
             std::thread::sleep(Duration::from_millis(8));

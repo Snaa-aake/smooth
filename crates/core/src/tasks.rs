@@ -147,6 +147,16 @@ pub fn own_shortcut<'a>(aumid: &str, shortcuts: &'a [Shortcut], apps: &[(&str, &
     (s.program.is_empty() && !s.file.is_empty() && !apps.iter().any(|a| a.0.eq_ignore_ascii_case(aumid))).then_some(&s.file)
 }
 
+/// The pin that stands for the folders. Which name it has depends on how it was pinned, and folder windows say nothing.
+pub fn folders_pin<'a>(pins: &'a [String], shortcuts: &[Shortcut]) -> Option<&'a String> {
+    // The last one is the name of "File Explorer" itself among the things that are no files.
+    let is = |s: &str| {
+        let s = s.to_lowercase();
+        s == EXPLORER.to_lowercase() || s.ends_with("\\explorer.exe") || s.contains("52205fd8-5dfb-447d-801a-d0b52f2e83e1")
+    };
+    pins.iter().find(|p| p.eq_ignore_ascii_case(EXPLORER)).or_else(|| pins.iter().find(|p| is(p) || shortcuts.iter().any(|s| (s.file == **p || s.id == **p) && (is(&s.id) || is(&s.program)))))
+}
+
 /// `C:\Apps\Cameras.exe`, also `Cameras-1.2.exe`. The camera of Windows has only one of them in its name.
 pub fn is_cameras(exe: &str) -> bool {
     let name: String = exe.rsplit(['\\', '/']).next().unwrap_or("").chars().map(crate::search::fold).collect();
@@ -170,6 +180,14 @@ mod tests {
         // Already in front: that one stays, instead of the next one coming or it being put away.
         assert_eq!(to_show(&[1], 1), Some(1));
         assert_eq!(to_show(&[1, 2], 2), Some(2));
+    }
+    #[test]
+    fn folders_belong_to_the_pin_however_it_is_called() {
+        let lnk = Shortcut { id: EXPLORER.into(), program: String::new(), file: r"C:\Pins\File Explorer.lnk".into() };
+        assert_eq!(folders_pin(&s(&["x", "microsoft.windows.explorer"]), &[]).unwrap(), "microsoft.windows.explorer");
+        assert_eq!(folders_pin(&s(&["x", r"C:\Windows\Explorer.EXE"]), &[]).unwrap(), r"C:\Windows\Explorer.EXE");
+        assert_eq!(folders_pin(&s(&["x", r"C:\Pins\File Explorer.lnk"]), &[lnk]).unwrap(), r"C:\Pins\File Explorer.lnk");
+        assert_eq!(folders_pin(&s(&["x", r"C:\Apps\iexplorer.exe"]), &[]), None);
     }
     #[test]
     fn pins_first_then_open_ones() {
