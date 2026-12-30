@@ -400,7 +400,7 @@ pub fn give_back() {
 mod tests {
     #[test]
     fn a_disk_stays_one_argument() {
-        assert_eq!((quoted(r"D:\Mes films").as_str(), quoted(r"D:\").as_str()), (r#""D:\Mes films""#, r#""D:\\""#));
+        assert_eq!((super::quoted(r"D:\Mes films").as_str(), super::quoted(r"D:\").as_str()), (r#""D:\Mes films""#, r#""D:\\""#));
     }
     #[test]
     fn knows_the_language_of_windows() {
