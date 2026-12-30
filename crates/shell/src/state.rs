@@ -172,6 +172,8 @@ pub enum Act {
     Unpin(String),
     StartPin(String, bool),
     PinFolder(String, bool),
+    /// A click on a pinned folder: in Glint, or in a panel.
+    PinnedFolder(String),
     ChooseFolder,
     PinOnDisk(String, bool),
     /// Pick a folder of this disk.

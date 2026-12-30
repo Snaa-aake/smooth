@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.1
+
+### Nouveau
+
+- Un clic sur un dossier épinglé l'ouvre dans Glint, s'il est installé. C'est pareil pour les dossiers épinglés des disques. Le clic droit → « Ouvrir ici » montre toujours son contenu dans Smooth.
+- Pour revenir comme avant : Réglages → Barre → Dossiers épinglés → « Les ouvrir dans Glint ».
+
 ## 0.6.0
 
 ### Nouveau

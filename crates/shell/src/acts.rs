@@ -115,6 +115,16 @@ impl App {
                     self.prepare(&list);
                 }
             }
+            Act::PinnedFolder(p) => {
+                let glint = util::glint().filter(|_| self.st.cfg.bar.folders_in_glint);
+                let opened = glint.is_some_and(|g| util::run(&g.to_string_lossy(), &util::quoted(&p), false));
+                // A click on the bar, or on a line of a panel.
+                match opened {
+                    true => self.close(false),
+                    false if matches!(at.slot, Slot::Bar(_)) => self.act(Act::Toggle(What::Folder(p)), at),
+                    false => self.act(Act::Open(What::Folder(p)), at),
+                }
+            }
             Act::ChooseFolder => {
                 self.close(false);
                 jobs::choose_folder(&self.link, None);

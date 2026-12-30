@@ -277,10 +277,11 @@ fn rows(l: &mut List, p: Page) {
                 l.field(tr("Cameras app"), tr("Finds Cameras.exe by itself once it has been opened"), Field::Cameras, tr("Path of Cameras.exe"));
             }
             l.section(tr("Pinned folders"));
-            l.button(tr("Pin a folder"), tr("A click shows what is inside, right here"), tr("Choose"), Act::ChooseFolder);
+            l.button(tr("Pin a folder"), "", tr("Choose"), Act::ChooseFolder);
             for (name, path, remove) in super::folder::pinned(st) {
                 l.button(&name, &path, tr("Remove"), remove);
             }
+            l.toggle(tr("Open them in Glint"), tr("Off, or without Glint, a click shows what is inside, right here"), cfg.bar.folders_in_glint, |c| c.bar.folders_in_glint ^= true);
             if !cfg.bar.folders.is_empty() {
                 l.toggle(tr("Names of folders"), "", cfg.bar.folder_names, |c| c.bar.folder_names ^= true);
             }

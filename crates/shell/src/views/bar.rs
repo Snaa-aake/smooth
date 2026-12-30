@@ -278,7 +278,7 @@ fn folders(f: &mut Flow, st: &State, ctx: Ctx) {
         let text = if names { (f.sh.measure(n, 12.5, 600, None).0.ceil() + 1.0).min(96.0) } else { 0.0 };
         f.add(if names { text + 41.0 } else { 34.0 }, |ui, r| {
             let q = r.center(r.w, 32.0);
-            let s = ui.spot(q, n, 12.0, Act::Toggle(What::Folder(p.clone())));
+            let s = ui.spot(q, n, 12.0, Act::PinnedFolder(p.clone()));
             s.alt = Act::Open(What::Menu(Menu::Folder(p.clone())));
             let mut r = q.inset(7.0, 0.0);
             ui.picture(&IconRef::File(p.clone()), r.cut_left(20.0).center(20.0, 20.0));

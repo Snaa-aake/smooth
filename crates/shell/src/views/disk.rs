@@ -60,6 +60,6 @@ pub fn draw(ui: &mut Ui, letter: char) {
 pub fn body(ui: &mut Ui, letter: char) {
     let mut a = ui.p.area();
     for e in folders(ui.st, letter) {
-        super::folder::row(ui, &e, a.cut_top(super::folder::ROW));
+        super::folder::row(ui, &e, a.cut_top(super::folder::ROW), true);
     }
 }

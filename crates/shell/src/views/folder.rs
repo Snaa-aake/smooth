@@ -69,7 +69,7 @@ pub fn body(ui: &mut Ui, path: &str) {
     let Some(Some(v)) = here(st, path) else { return };
     let mut a = ui.p.area();
     for e in v.iter().take(MOST) {
-        row(ui, e, a.cut_top(ROW));
+        row(ui, e, a.cut_top(ROW), path == PINNED);
     }
     if v.len() > MOST {
         let q = a.cut_top(ROW).inset(0.0, 1.5);
@@ -78,10 +78,15 @@ pub fn body(ui: &mut Ui, path: &str) {
     }
 }
 
-pub fn row(ui: &mut Ui, e: &Entry, r: Rect) {
+/// `pinned`: it is a folder somebody pinned, and not just one inside another.
+pub fn row(ui: &mut Ui, e: &Entry, r: Rect, pinned: bool) {
     let (st, c) = (ui.st, ui.c);
     let q = r.inset(0.0, 1.5);
-    let act = if e.folder { Act::Open(What::Folder(e.path.clone())) } else { Act::Url(e.path.clone()) };
+    let act = match e.folder {
+        true if pinned => Act::PinnedFolder(e.path.clone()),
+        true => Act::Open(What::Folder(e.path.clone())),
+        false => Act::Url(e.path.clone()),
+    };
     let s = ui.spot(q, label(e), 13.0, act);
     s.alt = Act::Open(What::Menu(if e.folder { Menu::Folder(e.path.clone()) } else { Menu::File(e.path.clone()) }));
     if !ui.p.sees(q) {

@@ -257,6 +257,16 @@ pub fn run(target: &str, args: &str, admin: bool) -> bool {
 pub fn edit(path: &str) -> bool {
     unsafe { ShellExecuteW(None, w!("edit"), &HSTRING::from(path), None, None, SW_SHOWNORMAL).0 as isize > 32 }
 }
+/// Glint, the file manager, where its setup puts it.
+pub fn glint() -> Option<PathBuf> {
+    let exe = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Glint\Glint.exe");
+    exe.is_file().then_some(exe)
+}
+/// A path as one argument of a program. A backslash in front of the closing quote would take it for a part of the path.
+pub fn quoted(path: &str) -> String {
+    let end = if path.ends_with('\\') { "\\" } else { "" };
+    format!("\"{path}{end}\"")
+}
 /// Show a file selected in its folder.
 pub fn reveal(path: &str) {
     run("explorer.exe", &format!("/select,\"{path}\""), false);
@@ -388,6 +398,10 @@ pub fn give_back() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_disk_stays_one_argument() {
+        assert_eq!((quoted(r"D:\Mes films").as_str(), quoted(r"D:\").as_str()), (r#""D:\Mes films""#, r#""D:\\""#));
+    }
     #[test]
     fn knows_the_language_of_windows() {
         let name = super::ui_language();

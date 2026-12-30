@@ -216,6 +216,8 @@ pub struct Bar {
     /// Paths of the folders on the bar.
     pub folders: Vec<String>,
     pub folder_names: bool,
+    /// Pinned folders open in Glint, where it is installed, instead of in a panel.
+    pub folders_in_glint: bool,
     /// Folders in the panels of the disks. `None` until the first change: then those of the user, such as Downloads.
     pub disk_folders: Option<Vec<String>>,
     /// Newest first instead of by name.
@@ -409,6 +411,7 @@ impl Default for Bar {
             cameras: String::new(),
             folders: vec![],
             folder_names: true,
+            folders_in_glint: true,
             disk_folders: None,
             folders_recent: false,
             pins: None,
